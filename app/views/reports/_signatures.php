@@ -15,7 +15,7 @@ $signatureRows = array_values(array_filter([$topSigners, $signatures['show_direc
     if ($role === 'director') $signaturePosition = ReportSettings::directorPositionForReport($signaturePosition);
     $singleColumn = count($signatureColumns) === 1;
 ?>
-<td<?= $singleColumn ? ' colspan="2"' : '' ?> style="width:<?= $singleColumn ? '100' : '50' ?>%;border:0;text-align:center;vertical-align:top;padding:<?= $rowIndex > 0 ? '5mm' : '0' ?> 1mm 0">
+<td<?= $singleColumn ? ' colspan="2"' : '' ?> style="width:<?= $singleColumn ? '100' : '50' ?>%;border:0;text-align:center;vertical-align:top;padding:<?= $rowIndex > 0 ? '5mm' : '6mm' ?> 1mm 0">
 <table align="center" style="width:85mm;border-collapse:collapse;font-size:15pt"><tr>
 <td style="width:27mm;border:0;padding:0;text-align:right;vertical-align:top;line-height:1.2"><?= $escape($signatures['signature_label']) ?>&nbsp;</td>
 <td style="width:31mm;border:0;padding:0;text-align:center;vertical-align:top;line-height:1.2">................................</td>
