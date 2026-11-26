@@ -664,8 +664,11 @@ CREATE TABLE IF NOT EXISTS `graduate_trackings` (
     `image_path` VARCHAR(255) DEFAULT NULL,
     `tracked_by` INT UNSIGNED NOT NULL,
     `tracked_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `cancelled_at` TIMESTAMP NULL DEFAULT NULL,
+    `cancelled_by` INT UNSIGNED DEFAULT NULL,
     PRIMARY KEY (`id`),
     KEY `idx_tracking_graduate` (`graduate_id`),
     CONSTRAINT `fk_tracking_graduate` FOREIGN KEY (`graduate_id`) REFERENCES `graduates` (`id`) ON DELETE CASCADE,
-    CONSTRAINT `fk_tracking_user` FOREIGN KEY (`tracked_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT
+    CONSTRAINT `fk_tracking_user` FOREIGN KEY (`tracked_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT,
+    CONSTRAINT `fk_tracking_cancelled_by` FOREIGN KEY (`cancelled_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

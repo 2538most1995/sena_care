@@ -67,7 +67,7 @@ storage/                  logs / private uploads
 | `/map` + `/api/map/students` | แผนที่ GIS |
 | `/visits`, `/visits/history`, `/visits/create/{studentId}`, `/visits/{id}`, `/visits/{id}/edit`, `/visits/{id}/cancel`, `/visits/{id}/pdf` | บันทึก/ดู/แก้/ยกเลิก (soft)/พิมพ์รายงานเยี่ยมบ้าน |
 | `/followups`, `/followups/create`, `/followups/{id}/update-status` | งานติดตามช่วยเหลือ (ฟีเจอร์เดิม ยังใช้งานได้; เมนูหลักถูกแทนด้วยผู้สำเร็จการศึกษา) |
-| `/graduates`, `/graduates/{id}`, `/graduates/{id}/track`, `/graduates/{id}/track/{trackingId}/edit`, `/graduates/sync` | ติดตามผู้สำเร็จการศึกษา: ซิงก์จาก API, กรองตามกลุ่มครู, บันทึก/แก้ไขผลลัพธ์ 3 หมวด + ข้อความ + รูปย่อ |
+| `/graduates`, `/graduates/{id}`, `/graduates/{id}/track`, `/graduates/{id}/track/{trackingId}/edit`, `/graduates/{id}/track/{trackingId}/cancel`, `/graduates/sync` | ติดตามผู้สำเร็จการศึกษา: ซิงก์จาก API กรองตามกลุ่มครู บันทึก แก้ไข และยกเลิกผลการติดตาม |
 | `/reports`, `/reports/teachers`, `/reports/teachers/pdf`, `/reports/export` | รายงาน/ส่งออก CSV/PDF |
 | `/terms`, `/terms/create`, `/terms/switch`, `/centers`, `/centers/create`, `/centers/windows` | ตั้งค่าภาคเรียน/ศกร. และช่วงเวลาเปิด–ปิดการเยี่ยม/การสำรวจ |
 | `/users`, `/users/{id}/edit`, `/profile`, `/change-password` | ผู้ใช้/โปรไฟล์ |
@@ -170,8 +170,8 @@ Tooltip ของ `[data-bs-toggle="tooltip"]` ใช้ `initTooltips()` ส่
 - หน้า `/graduates` สรุปจำนวนผู้สำเร็จการศึกษาทั้งหมด ติดตามแล้ว และยังไม่ได้ติดตาม ตามภาคเรียน กลุ่มเรียน และสิทธิ์ของผู้ใช้ ช่องค้นหาและตัวกรองสถานะใช้กับรายชื่อใต้การ์ด ระบบนับผู้มีบันทึกผลการติดตามอย่างน้อยหนึ่งรายการเป็นคนเดียว
 - ฟอร์มบันทึกผล: 3 หมวด (`study`, `career`, `development`) + ข้อความเพิ่มเติม (≤5,000 ตัวอักษร) + รูป 1 รูป
 - รูปถูกย่อด้วย `ImageUploader` (GD, กว้าง ≤ `graduate_image_max_width` = 1000px, JPEG quality 70) เก็บที่ `public/uploads/graduates/`
-- ประวัติการติดตามเป็น append-only ใน `graduate_trackings`
-- หน้า `/graduates/{id}` แสดงผลตามสถานะ: **ยังไม่ติดตาม** → ฟอร์มบันทึกเต็มหน้า (ไม่แสดงประวัติ); **ติดตามแล้ว** → แสดงประวัติอย่างเดียว พร้อมปุ่มแก้ไขแต่ละรายการ (`/graduates/{id}/track/{trackingId}/edit`)
+- หน้า `/graduates/{id}` แสดงปุ่มแก้ไขและยกเลิกเฉพาะรายการที่ยังใช้งาน ให้ครูตามสิทธิ์กลุ่มเรียนและผู้ดูแล ผู้บริหารอ่านประวัติได้
+- การยกเลิกใช้ `cancelled_at` และ `cancelled_by` ใน `graduate_trackings` โดยเก็บประวัติและรูปหลักฐานไว้ การกรองและยอดสรุปนับเฉพาะรายการที่ยังใช้งาน หากหมดรายการที่ยังใช้งานจะแสดงฟอร์มบันทึกใหม่
 - หมวดผลลัพธ์แสดงเป็น tiles เลือกได้ (checkbox ซ่อน + label) — `study`, `career`, `development`
 
 ## 8. ข้อจำกัด/สิ่งที่ควรรู้

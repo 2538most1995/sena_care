@@ -429,23 +429,24 @@ function initGraduatePanel() {
     });
 
     panel.addEventListener('submit', async function (event) {
-        const form = event.target.closest('.tracking-form');
-        if (!form) return;
+        const form = event.target.closest('.tracking-form, [data-graduate-cancel]');
+        if (!form || event.defaultPrevented) return;
         event.preventDefault();
         if (saving || !form.reportValidity()) return;
-        const error = form.querySelector('[data-tracking-error]');
-        const button = event.submitter || footer.querySelector('button[type="submit"]');
+        const cancelling = form.matches('[data-graduate-cancel]');
+        const error = cancelling ? panel.querySelector('[data-tracking-cancel-error]') : form.querySelector('[data-tracking-error]');
+        const button = event.submitter || (cancelling ? form : footer).querySelector('button[type="submit"]');
         const label = button.innerHTML;
         const body = new FormData(form);
         error.classList.add('d-none');
         saving = true;
         button.disabled = true;
-        button.textContent = 'กำลังบันทึก…';
+        button.textContent = cancelling ? 'กำลังยกเลิก…' : 'กำลังบันทึก…';
         form.setAttribute('aria-busy', 'true');
         try {
             const result = await apiFetch(form.action, { method: 'POST', body });
             if (!result.success || !result.data?.html) {
-                error.textContent = result.message || 'บันทึกไม่สำเร็จ กรุณาลองอีกครั้ง';
+                error.textContent = result.message || (cancelling ? 'ยกเลิกไม่สำเร็จ กรุณาลองอีกครั้ง' : 'บันทึกไม่สำเร็จ กรุณาลองอีกครั้ง');
                 error.classList.remove('d-none');
                 error.focus();
                 return;
@@ -453,17 +454,23 @@ function initGraduatePanel() {
             render(result.data);
             const row = document.querySelector(`[data-graduate-id="${Number(result.data.graduate_id)}"]`);
             if (row) {
-                refreshRosterOnClose ||= row.dataset.graduateTracked === 'false';
+                const tracked = Number(result.data.tracking_count) > 0;
+                refreshRosterOnClose ||= row.dataset.graduateTracked !== String(tracked);
+                row.dataset.graduateTracked = String(tracked);
                 const cell = row.querySelector('[data-tracking-status] .record-value') || row.querySelector('[data-tracking-status]');
                 const badge = document.createElement('span');
-                badge.className = 'badge bg-success';
-                badge.textContent = `ติดตามแล้ว ${result.data.tracking_count} ครั้ง`;
-                const date = document.createElement('small');
-                date.className = 'text-muted';
-                date.textContent = `ล่าสุด ${result.data.latest_tracked_at}`;
-                cell.replaceChildren(badge, document.createElement('br'), date);
+                badge.className = tracked ? 'badge bg-success' : 'badge bg-secondary';
+                badge.textContent = tracked ? `ติดตามแล้ว ${result.data.tracking_count} ครั้ง` : 'ยังไม่ติดตาม';
+                cell.replaceChildren(badge);
+                if (tracked && result.data.latest_tracked_at) {
+                    const date = document.createElement('small');
+                    date.className = 'text-muted';
+                    date.textContent = `ล่าสุด ${result.data.latest_tracked_at}`;
+                    cell.append(document.createElement('br'), date);
+                }
                 const link = row.querySelector('[data-panel-url]');
-                link.classList.replace('btn-primary', 'btn-outline-primary');
+                link.classList.toggle('btn-primary', !tracked);
+                link.classList.toggle('btn-outline-primary', tracked);
             }
             // Show the server's message as text inside the panel.
             const notice = document.createElement('div');

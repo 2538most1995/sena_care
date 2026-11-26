@@ -45,10 +45,10 @@ try {
     $server->exec("CREATE DATABASE `$name` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
     $pdo = new PDO("mysql:host={$cfg['db_host']};port={$cfg['db_port']};dbname=$name;charset=utf8mb4", $cfg['db_user'], $cfg['db_password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false]);
     $pdo->exec('CREATE TABLE learning_centers (id INT UNSIGNED PRIMARY KEY, center_code VARCHAR(30)) ENGINE=InnoDB');
-    $pdo->exec('CREATE TABLE users (id INT UNSIGNED PRIMARY KEY) ENGINE=InnoDB');
+    $pdo->exec('CREATE TABLE users (id INT UNSIGNED PRIMARY KEY, firstname VARCHAR(100), lastname VARCHAR(100)) ENGINE=InnoDB');
     $pdo->exec(file_get_contents(APP_ROOT . '/database/graduates.sql'));
     $pdo->exec("INSERT INTO learning_centers VALUES (1, '0001')");
-    $pdo->exec('INSERT INTO users VALUES (1)');
+    $pdo->exec('INSERT INTO users (id) VALUES (1)');
     $api = new GraduateFixtureApi([]);
     $sync = new GraduateSyncService($api, $pdo);
     $summary = $sync->syncHistory();
@@ -59,6 +59,7 @@ try {
     $id = (int)$pdo->query('SELECT MIN(id) FROM graduates')->fetchColumn();
     $stmt = $pdo->prepare('INSERT INTO graduate_trackings(graduate_id,categories,other_detail,tracked_by) VALUES(?,?,?,?)');
     $stmt->execute([$id, '["study"]', 'ประวัติเดิม', 1]);
+    $originalTrackingId = (int)$pdo->lastInsertId();
     $sync->syncHistory();
     check((int)$pdo->query('SELECT COUNT(*) FROM graduates')->fetchColumn() === 6, 'Repeated sync does not duplicate graduates');
     check((int)$pdo->query('SELECT graduate_id FROM graduate_trackings')->fetchColumn() === $id, 'Tracking remains linked to the same graduate ID');
@@ -95,7 +96,8 @@ try {
     check($summary['term'] === '1/2564' && $summary['graduates'] === 2, 'Single-term sync remains supported');
 
     $filters = ['term' => '1/2564', 'tracking_status' => 'untracked', 'search' => 'T125642', 'teacher_center_id' => 1];
-    $model->saveTracking($id, 1, [], 'ติดตามครั้งที่สอง', null);
+    $photoPath = 'public/uploads/graduates/test-evidence.jpg';
+    $secondTrackingId = $model->saveTracking($id, 1, [], 'ติดตามครั้งที่สอง', $photoPath);
     $pdo->exec("INSERT INTO learning_centers VALUES (2, '0002')");
     $pdo->exec("UPDATE graduates SET learning_center_id = 2, group_code = '230002' WHERE student_code = 'T125642'");
     $mixedSummary = ['total' => 2, 'tracked' => 1, 'untracked' => 1];
@@ -111,6 +113,19 @@ try {
     $pendingId = (int)$pdo->query("SELECT id FROM graduates WHERE student_code = 'T125642'")->fetchColumn();
     $model->saveTracking($pendingId, 1, ['career'], '', null);
     check($model->trackingSummary($filters) === ['total' => 2, 'tracked' => 2, 'untracked' => 0], 'First tracking moves one graduate from untracked to tracked');
+    $term = ['term' => '1/2564'];
+    check($model->getAll($term, 1, 20, ['00220001'])['total'] === 1, 'Leading zeroes do not hide the assigned group from the roster');
+    check(!$model->cancelTracking($secondTrackingId, $pendingId, 1), 'Cancellation cannot affect a tracking record under another graduate');
+    check($model->cancelTracking($secondTrackingId, $id, 1), 'Latest tracking can be cancelled');
+    $cancelled = $model->findTracking($secondTrackingId, $id);
+    check($cancelled['cancelled_at'] !== null && (int)$cancelled['cancelled_by'] === 1 && $cancelled['image_path'] === $photoPath, 'Cancellation preserves the record and evidence reference with audit fields');
+    check(!$model->cancelTracking($secondTrackingId, $id, 1) && !$model->updateTracking($secondTrackingId, $id, ['study'], 'stale edit', null), 'Repeated cancellation and stale edits leave cancelled history intact');
+    $row = $model->getAll($term + ['search' => 'T125641'], 1, 1)['data'][0];
+    check((int)$row['tracking_count'] === 1 && (int)$row['latest_tracking_id'] === $originalTrackingId, 'Roster shows the newest active record after cancellation');
+    check($model->cancelTracking($originalTrackingId, $id, 1) && $model->trackingSummary($term) === $mixedSummary, 'Cancelling the last active record moves one graduate to untracked');
+    check($model->getAll($term + ['tracking_status' => 'untracked'], 1, 20)['total'] === 1 && count($model->trackings($id)) === 2, 'Untracked filter excludes cancelled records while history retains them');
+    $model->saveTracking($id, 1, ['study'], '', null);
+    check($model->trackingSummary($term)['tracked'] === 2, 'A graduate can be tracked again after cancellation');
     echo "Passed $checks checks (isolated database)." . PHP_EOL;
 } finally {
     $pdo = null;

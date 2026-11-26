@@ -291,6 +291,10 @@ try {
         (new GraduateController())->editTracking((int)$matches[1], (int)$matches[2]);
         exit;
     }
+    if (preg_match('#^/graduates/(\d+)/track/(\d+)/cancel$#', $path, $matches)) {
+        (new GraduateController())->cancelTracking((int)$matches[1], (int)$matches[2]);
+        exit;
+    }
     if (preg_match('#^/graduates/(\d+)/track$#', $path, $matches)) {
         (new GraduateController())->storeTracking((int)$matches[1]);
         exit;

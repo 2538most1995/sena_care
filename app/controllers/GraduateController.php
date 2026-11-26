@@ -57,20 +57,7 @@ class GraduateController
     {
         requireRole('super_admin', 'admin', 'teacher', 'executive');
 
-        $graduate = $this->model->findById($id);
-        if (!$graduate) {
-            if (isAjaxRequest()) jsonResponse(false, 'ไม่พบผู้สำเร็จการศึกษา', null, 404);
-            http_response_code(404);
-            include APP_ROOT . '/app/views/errors/404.php';
-            return;
-        }
-        if (!$this->canAccess($graduate)) {
-            if (isAjaxRequest()) jsonResponse(false, 'คุณไม่มีสิทธิ์เข้าถึงข้อมูลนี้', null, 403);
-            http_response_code(403);
-            include APP_ROOT . '/app/views/errors/403.php';
-            return;
-        }
-
+        $graduate = $this->requireAccessibleGraduate($id);
         $trackings = $this->model->trackings($id);
         $categories = self::CATEGORIES;
         $canTrack = hasRole('super_admin', 'admin', 'teacher');
@@ -97,19 +84,7 @@ class GraduateController
         }
         requireCsrf();
 
-        $graduate = $this->model->findById($id);
-        if (!$graduate) {
-            if (isAjaxRequest()) jsonResponse(false, 'ไม่พบผู้สำเร็จการศึกษา', null, 404);
-            http_response_code(404);
-            include APP_ROOT . '/app/views/errors/404.php';
-            return;
-        }
-        if (!$this->canAccess($graduate)) {
-            if (isAjaxRequest()) jsonResponse(false, 'คุณไม่มีสิทธิ์เข้าถึงข้อมูลนี้', null, 403);
-            http_response_code(403);
-            include APP_ROOT . '/app/views/errors/403.php';
-            return;
-        }
+        $graduate = $this->requireAccessibleGraduate($id);
 
         $submitted = $_POST['categories'] ?? [];
         $submitted = is_array($submitted) ? $submitted : [];
@@ -149,32 +124,22 @@ class GraduateController
     public function editTracking(int $graduateId, int $trackingId): void
     {
         requireRole('super_admin', 'admin', 'teacher');
+        $method = $_SERVER['REQUEST_METHOD'];
+        if (!in_array($method, ['GET', 'POST'], true)) {
+            http_response_code(405);
+            header('Allow: GET, POST');
+            return;
+        }
+        if ($method === 'POST') requireCsrf();
 
-        $graduate = $this->model->findById($graduateId);
-        if (!$graduate) {
-            if (isAjaxRequest()) jsonResponse(false, 'ไม่พบผู้สำเร็จการศึกษา', null, 404);
-            http_response_code(404);
-            include APP_ROOT . '/app/views/errors/404.php';
-            return;
-        }
-        if (!$this->canAccess($graduate)) {
-            if (isAjaxRequest()) jsonResponse(false, 'คุณไม่มีสิทธิ์เข้าถึงข้อมูลนี้', null, 403);
-            http_response_code(403);
-            include APP_ROOT . '/app/views/errors/403.php';
-            return;
-        }
+        $graduate = $this->requireAccessibleGraduate($graduateId);
         $tracking = $this->model->findTracking($trackingId, $graduateId);
-        if (!$tracking) {
-            if (isAjaxRequest()) jsonResponse(false, 'ไม่พบผลการติดตาม', null, 404);
-            http_response_code(404);
-            include APP_ROOT . '/app/views/errors/404.php';
-            return;
+        if (!$tracking || $tracking['cancelled_at'] !== null) {
+            $this->graduateError(404, 'ไม่พบผลการติดตามที่แก้ไขได้');
         }
 
         $editUrl = url('graduates/' . $graduateId . '/track/' . $trackingId . '/edit');
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            requireCsrf();
-
+        if ($method === 'POST') {
             $submitted = $_POST['categories'] ?? [];
             $submitted = is_array($submitted) ? $submitted : [];
             $categories = array_values(array_intersect(array_keys(self::CATEGORIES), $submitted));
@@ -190,30 +155,34 @@ class GraduateController
                 redirect($editUrl);
             }
 
-            $oldImage = $tracking['image_path'] ?: null;
-            $imagePath = $oldImage;
             $newImage = null;
             try {
-                if (!empty($_POST['remove_image']) && $imagePath) {
-                    $this->deleteImage($imagePath);
-                    $imagePath = null;
-                }
                 $newImage = ImageUploader::saveOne($_FILES['photo'] ?? null, 'graduates', 'grad_' . $graduateId);
-                if ($newImage) {
-                    if ($oldImage && $oldImage !== $newImage) $this->deleteImage($oldImage);
-                    $imagePath = $newImage;
+                $this->pdo->beginTransaction();
+                $current = $this->model->findTracking($trackingId, $graduateId, true);
+                if (!$current || $current['cancelled_at'] !== null) {
+                    $this->pdo->rollBack();
+                    $this->deleteImage($newImage);
+                    if (isAjaxRequest()) jsonResponse(false, 'รายการนี้ถูกยกเลิกแล้ว', null, 409);
+                    setFlash('warning', 'รายการนี้ถูกยกเลิกแล้ว');
+                    redirect(url('graduates/' . $graduateId));
                 }
+                $oldImage = $current['image_path'] ?: null;
+                $imagePath = $newImage ?? (empty($_POST['remove_image']) ? $oldImage : null);
                 $this->model->updateTracking($trackingId, $graduateId, $categories, $detail, $imagePath);
-                if (isAjaxRequest()) $this->panelResponse($graduate, $this->model->trackings($graduateId), 'แก้ไขผลการติดตามแล้ว');
-                setFlash('success', 'แก้ไขผลการติดตามแล้ว');
-                redirect(url('graduates/' . $graduateId));
+                $this->pdo->commit();
             } catch (Throwable $e) {
+                if ($this->pdo->inTransaction()) $this->pdo->rollBack();
                 if ($newImage) $this->deleteImage($newImage);
                 error_log('Graduate tracking edit: ' . $e->getMessage());
                 if (isAjaxRequest()) jsonResponse(false, 'บันทึกไม่สำเร็จ กรุณาตรวจสอบรูปภาพและลองอีกครั้ง', null, 422);
                 setFlash('danger', $e->getMessage());
                 redirect($editUrl);
             }
+            if ($oldImage !== $imagePath) $this->deleteImage($oldImage);
+            if (isAjaxRequest()) $this->panelResponse($graduate, $this->model->trackings($graduateId), 'แก้ไขผลการติดตามแล้ว');
+            setFlash('success', 'แก้ไขผลการติดตามแล้ว');
+            redirect(url('graduates/' . $graduateId));
         }
 
         $categories = self::CATEGORIES;
@@ -229,6 +198,43 @@ class GraduateController
         include APP_ROOT . '/app/views/layouts/header.php';
         include APP_ROOT . '/app/views/graduates/edit.php';
         include APP_ROOT . '/app/views/layouts/footer.php';
+    }
+
+    public function cancelTracking(int $graduateId, int $trackingId): void
+    {
+        requireRole('super_admin', 'admin', 'teacher');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(405);
+            header('Allow: POST');
+            return;
+        }
+        requireCsrf();
+
+        $graduate = $this->requireAccessibleGraduate($graduateId);
+        if (!$this->model->findTracking($trackingId, $graduateId)) {
+            $this->graduateError(404, 'ไม่พบผลการติดตาม');
+        }
+        $cancelled = $this->model->cancelTracking($trackingId, $graduateId, currentUserId());
+        $message = $cancelled ? 'ยกเลิกผลการติดตามแล้ว' : 'รายการนี้ถูกยกเลิกแล้ว';
+        if (isAjaxRequest()) $this->panelResponse($graduate, $this->model->trackings($graduateId), $message);
+        setFlash('success', $message);
+        redirect(url('graduates/' . $graduateId));
+    }
+
+    private function requireAccessibleGraduate(int $id): array
+    {
+        $graduate = $this->model->findById($id);
+        if (!$graduate) $this->graduateError(404, 'ไม่พบผู้สำเร็จการศึกษา');
+        if (!$this->canAccess($graduate)) $this->graduateError(403, 'คุณไม่มีสิทธิ์เข้าถึงข้อมูลนี้');
+        return $graduate;
+    }
+
+    private function graduateError(int $status, string $message): never
+    {
+        if (isAjaxRequest()) jsonResponse(false, $message, null, $status);
+        http_response_code($status);
+        include APP_ROOT . '/app/views/errors/' . $status . '.php';
+        exit;
     }
 
     private function graduateDocuments(array $graduate): array
@@ -252,11 +258,12 @@ class GraduateController
         ob_start();
         include APP_ROOT . '/app/views/graduates/show.php';
         $html = ob_get_clean();
+        $activeTrackings = array_values(array_filter($trackings, static fn($tracking) => $tracking['cancelled_at'] === null));
         jsonResponse(true, $message, [
             'html' => $html,
             'graduate_id' => (int)$graduate['id'],
-            'tracking_count' => count($trackings),
-            'latest_tracked_at' => $trackings ? thaiDateTime($trackings[0]['tracked_at']) : '',
+            'tracking_count' => count($activeTrackings),
+            'latest_tracked_at' => $activeTrackings ? thaiDateTime($activeTrackings[0]['tracked_at']) : '',
         ]);
     }
 
@@ -312,12 +319,10 @@ class GraduateController
         if (isAdmin() || isExecutive()) return true;
         if (!isTeacher()) return false;
 
-        $groupCode = (string)($graduate['group_code'] ?? '');
+        $groupCode = $graduate['group_code'];
         $groups = $this->teacherGroupCodes(currentUserId());
-        foreach ($groups as $assigned) {
-            if ($assigned === $groupCode || ltrim($assigned, '0') === ltrim($groupCode, '0')) {
-                return true;
-            }
+        if ($groups) {
+            return $groupCode !== null && in_array(ltrim($groupCode, '0'), array_map(static fn($code) => ltrim($code, '0'), $groups), true);
         }
         $centerId = currentLearningCenterId();
         return $centerId && (int)$graduate['learning_center_id'] === (int)$centerId;

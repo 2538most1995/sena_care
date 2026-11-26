@@ -6,7 +6,7 @@ if (!defined('APP_ROOT')) die('Direct access not permitted');
  */
 class Graduate
 {
-    private const HAS_TRACKING = 'EXISTS (SELECT 1 FROM graduate_trackings gt WHERE gt.graduate_id = g.id)';
+    private const HAS_TRACKING = 'EXISTS (SELECT 1 FROM graduate_trackings gt WHERE gt.graduate_id = g.id AND gt.cancelled_at IS NULL)';
 
     public function __construct(private PDO $pdo) {}
 
@@ -50,9 +50,9 @@ class Graduate
 
         $offset = ($page - 1) * $perPage;
         $sql = 'SELECT g.*,
-                    (SELECT COUNT(*) FROM graduate_trackings gt WHERE gt.graduate_id = g.id) AS tracking_count,
-                    (SELECT gt2.id FROM graduate_trackings gt2 WHERE gt2.graduate_id = g.id ORDER BY gt2.tracked_at DESC, gt2.id DESC LIMIT 1) AS latest_tracking_id,
-                    (SELECT MAX(gt3.tracked_at) FROM graduate_trackings gt3 WHERE gt3.graduate_id = g.id) AS latest_tracked_at
+                    (SELECT COUNT(*) FROM graduate_trackings gt WHERE gt.graduate_id = g.id AND gt.cancelled_at IS NULL) AS tracking_count,
+                    (SELECT gt2.id FROM graduate_trackings gt2 WHERE gt2.graduate_id = g.id AND gt2.cancelled_at IS NULL ORDER BY gt2.tracked_at DESC, gt2.id DESC LIMIT 1) AS latest_tracking_id,
+                    (SELECT MAX(gt3.tracked_at) FROM graduate_trackings gt3 WHERE gt3.graduate_id = g.id AND gt3.cancelled_at IS NULL) AS latest_tracked_at
                 FROM graduates g
                 WHERE ' . $whereClause . '
                 ORDER BY CAST(SUBSTRING_INDEX(g.graduation_term, CHAR(47), -1) AS UNSIGNED) DESC,
@@ -103,8 +103,8 @@ class Graduate
         if ($teacherGroupCodes !== null) {
             if ($teacherGroupCodes) {
                 $placeholders = implode(',', array_fill(0, count($teacherGroupCodes), '?'));
-                $where[] = "g.group_code IN ($placeholders)";
-                foreach ($teacherGroupCodes as $code) $params[] = $code;
+                $where[] = "TRIM(LEADING '0' FROM g.group_code) IN ($placeholders)";
+                foreach ($teacherGroupCodes as $code) $params[] = ltrim($code, '0');
             } elseif (!empty($filters['teacher_center_id'])) {
                 $where[] = 'g.learning_center_id = ?';
                 $params[] = (int)$filters['teacher_center_id'];
@@ -154,9 +154,9 @@ class Graduate
     }
 
     /** One tracking record that belongs to the given graduate. */
-    public function findTracking(int $trackingId, int $graduateId): ?array
+    public function findTracking(int $trackingId, int $graduateId, bool $forUpdate = false): ?array
     {
-        $stmt = $this->pdo->prepare('SELECT * FROM graduate_trackings WHERE id = ? AND graduate_id = ?');
+        $stmt = $this->pdo->prepare('SELECT * FROM graduate_trackings WHERE id = ? AND graduate_id = ?' . ($forUpdate ? ' FOR UPDATE' : ''));
         $stmt->execute([$trackingId, $graduateId]);
         $row = $stmt->fetch();
         if (!$row) return null;
@@ -171,9 +171,19 @@ class Graduate
         $stmt = $this->pdo->prepare(
             'UPDATE graduate_trackings
              SET categories = ?, other_detail = ?, image_path = ?
-             WHERE id = ? AND graduate_id = ?'
+             WHERE id = ? AND graduate_id = ? AND cancelled_at IS NULL'
         );
         $stmt->execute([$json, $detail !== '' ? $detail : null, $imagePath, $trackingId, $graduateId]);
+        return $stmt->rowCount() > 0;
+    }
+
+    public function cancelTracking(int $trackingId, int $graduateId, int $userId): bool
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE graduate_trackings SET cancelled_at = CURRENT_TIMESTAMP, cancelled_by = ?
+             WHERE id = ? AND graduate_id = ? AND cancelled_at IS NULL'
+        );
+        $stmt->execute([$userId, $trackingId, $graduateId]);
         return $stmt->rowCount() > 0;
     }
 }

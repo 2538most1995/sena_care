@@ -21,9 +21,9 @@ $documentDate = static function ($value): string {
                 <span><?= e($graduate['level_label'] ?: '-') ?></span>
             </div>
         </div>
-        <?php if (isset($totalTrackings)): ?>
-        <span class="badge rounded-pill <?= $totalTrackings ? 'bg-success' : 'bg-secondary' ?>">
-            <?= $totalTrackings ? 'ติดตามแล้ว ' . $totalTrackings . ' ครั้ง' : 'ยังไม่ติดตาม' ?>
+        <?php if (isset($activeCount)): ?>
+        <span class="badge rounded-pill <?= $activeCount ? 'bg-success' : 'bg-secondary' ?>">
+            <?= $activeCount ? 'ติดตามแล้ว ' . $activeCount . ' ครั้ง' : 'ยังไม่ติดตาม' ?>
         </span>
         <?php endif; ?>
     </div>

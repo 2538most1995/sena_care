@@ -114,8 +114,8 @@
                                href="<?= e(url('graduates/' . $g['id'])) ?>"
                                data-panel-url="<?= e(url('graduates/' . $g['id'])) ?>"
                                aria-haspopup="dialog" aria-controls="graduatePanelModal"
-                               aria-label="<?= e((hasRole('executive') ? 'ดูผลการติดตาม: ' : 'บันทึก/ดูผลการติดตาม: ') . $g['full_name']) ?>"
-                               title="<?= hasRole('executive') ? 'ดูรายละเอียด' : 'บันทึก/ดูผลการติดตาม' ?>"
+                               aria-label="<?= e((hasRole('executive') ? 'ดูผลการติดตาม: ' : 'จัดการผลการติดตาม: ') . $g['full_name']) ?>"
+                               title="<?= hasRole('executive') ? 'ดูรายละเอียด' : 'บันทึกหรือจัดการผลการติดตาม' ?>"
                                data-bs-toggle="tooltip" data-bs-placement="top">
                                 <i class="bi <?= hasRole('executive') ? 'bi-eye' : 'bi-clipboard2-check' ?>"></i>
                             </a>
