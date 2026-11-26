@@ -7,24 +7,25 @@
         <?= csrfField() ?>
         <div class="row g-3">
             <?php foreach ([
-                ['ผู้อำนวยการ / ผู้รับทราบ', 'bi-person-check', ['director_name','director_position','recipient_title','director_label']],
-                ['ผู้รายงาน', 'bi-person-badge', ['reporter_name','reporter_position','reporter_label']],
+                ['ครูผู้เยี่ยม / ครูประจำกลุ่ม', 'bi-person-badge', ['reporter_name','reporter_position','reporter_label']],
+                ['หัวหน้างานคุณวุฒิ / ผู้ตรวจสอบ', 'bi-clipboard-check', ['reviewer_name','reviewer_position','reviewer_label']],
+                ['ผู้อำนวยการ / ผู้รับรอง', 'bi-person-check', ['director_name','director_position','director_label','recipient_title']],
             ] as [$heading, $icon, $fields]): ?>
-            <div class="col-12 col-xl-6">
+            <div class="col-12 col-xl-4">
                 <section class="card card-body h-100 p-3 p-md-4">
                     <h5 class="fw-bold mb-3"><i class="bi <?= e($icon) ?> text-primary me-2" aria-hidden="true"></i><?= e($heading) ?></h5>
                     <div class="row g-3">
                         <?php foreach ($fields as $key): [$label,$max] = ReportSettings::TEXT_FIELDS[$key]; ?>
                         <div class="col-12">
                             <label class="form-label" for="<?= e($key) ?>"><?= e($label) ?></label>
-                            <?php if (in_array($key, ['director_position','reporter_position'], true)): ?>
+                            <?php if (str_ends_with($key, '_position')): ?>
                             <textarea class="form-control" id="<?= e($key) ?>" name="<?= e($key) ?>" rows="3" maxlength="<?= $max ?>" aria-describedby="<?= e($key) ?>_help"><?= e($key === 'director_position' ? ReportSettings::directorPositionForReport($reportSettings[$key]) : $reportSettings[$key]) ?></textarea>
                             <div class="form-text" id="<?= e($key) ?>_help">กด Enter เพื่อขึ้นบรรทัดใหม่ใน PDF ได้ตามต้องการ</div>
                             <?php else: ?>
                             <input class="form-control" id="<?= e($key) ?>" name="<?= e($key) ?>" value="<?= e($reportSettings[$key]) ?>" maxlength="<?= $max ?>">
                             <?php endif; ?>
                             <?php if ($key === 'reporter_name'): ?><div class="form-text">เว้นว่างเพื่อใช้ชื่อครูเจ้าของบันทึกในแต่ละรายงาน</div><?php endif; ?>
-                            <?php if ($key === 'director_name'): ?><div class="form-text">เว้นว่างเพื่อเว้นช่องให้กรอกชื่อผู้ลงนามภายหลัง</div><?php endif; ?>
+                            <?php if (in_array($key, ['reviewer_name', 'director_name'], true)): ?><div class="form-text">เว้นว่างเพื่อกรอกชื่อผู้ลงนามภายหลัง</div><?php endif; ?>
                         </div>
                         <?php endforeach; ?>
                     </div>

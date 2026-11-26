@@ -29,7 +29,7 @@ class VisitReportPdf
 
     public static function html(array $v, ?string $director = null, ?array $signatures = null): string
     {
-        $signatures ??= (new ReportSettings())->load();
+        $signatures = $signatures === null ? (new ReportSettings())->load() : array_replace(ReportSettings::defaults(), $signatures);
         if ($director !== null) $signatures['director_name'] = $director;
         $sections=['family'=>[],'learning'=>[],'needs'=>[],'recommendation'=>[],'other'=>[]];
         $labels=[

@@ -34,7 +34,7 @@ class TeacherVisitReport
 
     public function pdf(array $report, ?string $director = null, ?array $signatures = null): string
     {
-        $signatures ??= (new ReportSettings())->load();
+        $signatures = $signatures === null ? (new ReportSettings())->load() : array_replace(ReportSettings::defaults(), $signatures);
         if ($director !== null) $signatures['director_name'] = $director;
         $director = $signatures['director_name'];
         $pdf=VisitReportPdf::document('รายงานผลการเยี่ยมบ้านผู้เรียน - '.$report['teacher']['firstname'].' '.$report['teacher']['lastname']);

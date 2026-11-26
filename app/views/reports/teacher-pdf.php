@@ -6,7 +6,7 @@ $riskNames=['low'=>'ปกติ / ต่ำ','medium'=>'ปานกลาง',
 $text=fn($s)=>nl2br($escape(trim((string)$s)===''?'ไม่ได้ระบุ':$s));
 ?>
 <style>
-body {font-family:thsarabun;font-size:16pt;line-height:1.3;color:#263c53} h1{font-size:23pt;text-align:center;margin:0 0 3mm}h2{font-size:19pt;margin:5mm 0 2mm;color:#344d66}p{margin:2mm 0}table{border-collapse:collapse;width:100%;font-size:15pt}td,th{border:0.2mm solid #d3dfea;padding:2mm;vertical-align:top}th{background:#f0f4f8;text-align:left} .muted{color:#666;font-size:14pt}.center{text-align:center}.plain td{border:0;padding:1mm}.photos td{text-align:center;width:50%;border:0}.signatures td{border:0;text-align:center;width:50%;padding-top:12mm}
+body {font-family:thsarabun;font-size:16pt;line-height:1.3;color:#263c53} h1{font-size:23pt;text-align:center;margin:0 0 3mm}h2{font-size:19pt;margin:5mm 0 2mm;color:#344d66}p{margin:2mm 0}table{border-collapse:collapse;width:100%;font-size:15pt}td,th{border:0.2mm solid #d3dfea;padding:2mm;vertical-align:top}th{background:#f0f4f8;text-align:left} .muted{color:#666;font-size:14pt}.center{text-align:center}.plain td{border:0;padding:1mm}.photos td{text-align:center;width:50%;border:0}
 </style>
 <h1>รายงานผลการเยี่ยมบ้านผู้เรียน</h1>
 <p class="center"><?= $escape($report['teacher']['organization_name']??'ระบบติดตามและเยี่ยมบ้านผู้เรียน สกร.') ?></p>
@@ -24,7 +24,7 @@ body {font-family:thsarabun;font-size:16pt;line-height:1.3;color:#263c53} h1{fon
 <?php if(!$report['visits']): ?><tr><td colspan="5">ยังไม่มีบันทึกเยี่ยมที่เสร็จสมบูรณ์ของครูในภาคเรียนนี้</td></tr><?php endif; ?>
 </tbody></table>
 <p>จึงเรียนมาเพื่อโปรดทราบและพิจารณาแนวทางช่วยเหลือผู้เรียนตามความเหมาะสม</p>
-<?php $signatureTableClass = 'signatures'; $reporterDefaultName = $name; include APP_ROOT.'/app/views/reports/_signatures.php'; ?>
+<?php $reporterDefaultName = $name; include APP_ROOT.'/app/views/reports/_signatures.php'; ?>
 <?php foreach($report['visits'] as $v): ?>
 <!--REPORT_CHUNK-->
 <pagebreak />

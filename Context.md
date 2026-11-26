@@ -75,7 +75,7 @@ storage/                  logs / private uploads
 | `/settings` | ตั้งค่าระบบ (super_admin) |
 | `/notifications/read-all` | อ่านการแจ้งเตือนทั้งหมด |
 
-`/settings` รับ GET/POST ผ่าน `SettingController::settings()` เฉพาะ super_admin และตรวจ CSRF เมื่อบันทึก `ReportSettings` ตรวจชนิด/ความยาวข้อความและบันทึกแบบ atomic ลง `app/config/report.local.php` (ignored, permission 0600) ไม่แก้ฐานข้อมูล ตั้งค่าชื่อ/ตำแหน่ง/คำกำกับผู้รายงานกับผู้อำนวยการ และการแสดงช่องลงนาม/วันที่ ใช้ร่วมกันใน `VisitReportPdf`, `TeacherVisitReport` ผ่าน PDF partial `_signatures.php` ชื่อผู้รายงานว่างใช้ชื่อครูในบันทึก ชื่อผู้อำนวยการในหน้ารายงานรายครูเป็น override เฉพาะรายงานนั้น
+`/settings` รับ GET/POST ผ่าน `SettingController::settings()` เฉพาะ super_admin และตรวจ CSRF เมื่อบันทึก `ReportSettings` ตรวจชนิด/ความยาวข้อความและบันทึกแบบ atomic ลง `app/config/report.local.php` (ignored, permission 0600) ครูผู้เยี่ยมและหัวหน้างานคุณวุฒิอยู่แถวบน ผู้รับรองอยู่กึ่งกลางแถวล่าง แต่ละช่องแก้ชื่อ ตำแหน่ง คำกำกับ และการแสดงผลได้ ใช้ร่วมกันใน `VisitReportPdf` และ `TeacherVisitReport` ผ่าน `_signatures.php` ชื่อครูว่างใช้ชื่อครูในบันทึก ชื่อผู้อำนวยการในหน้ารายงานรายครูใช้เฉพาะรายงานนั้น
 
 หน้ารายชื่อ `/graduates` เปิดดู/บันทึก/แก้ไขผลการติดตามใน Bootstrap modal `#graduatePanelModal` ผ่าน `data-panel-url` และ `initGraduatePanel()` ใน `app.js` โดยใช้ route เดิม: คำขอ AJAX คืน JSON พร้อม HTML จาก view เดิม ส่วนการเข้า URL โดยตรงยังแสดงเต็มหน้าได้ ฟอร์มใช้ความกว้างเต็มพื้นที่ แบ่งสองคอลัมน์บน desktop และเรียงลงบนมือถือ
 

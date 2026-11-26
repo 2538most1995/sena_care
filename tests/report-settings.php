@@ -17,21 +17,40 @@ $reject = function (callable $action, string $message) use ($check): void {
 };
 try {
     $store = new ReportSettings($directory.'/report.local.php');
-    $check($store->load() === ReportSettings::defaults(), 'Fresh installs retain the default signature layout');
+    $defaults = $store->load();
+    $check($defaults === ReportSettings::defaults(), 'Fresh installs use the default signature layout');
+    $check($defaults['show_reporter'] && $defaults['show_reviewer'] && $defaults['show_director'] && !$defaults['show_date'], 'Default layout shows all three roles with no date line');
+    $legacy = [
+        'director_name'=>'ผู้รับรองเดิม', 'director_position'=>'ผู้อำนวยการเดิม',
+        'director_label'=>'ผู้รับทราบรายงาน', 'reporter_label'=>'ผู้รายงาน', 'show_date'=>true,
+    ];
+    file_put_contents($directory.'/report.local.php', '<?php return ' . var_export($legacy, true) . ';');
+    $upgraded = $store->load();
+    $check($upgraded['director_name'] === $legacy['director_name'] && $upgraded['director_position'] === $legacy['director_position'], 'Legacy director name and position carry over');
+    $check($upgraded['reporter_label'] === 'ผู้รับรายงาน' && $upgraded['director_label'] === 'ผู้รับรอง' && $upgraded['show_reviewer'] && !$upgraded['show_date'], 'Legacy default labels and date adopt the three-signer layout');
+    $legacy['director_label'] = 'คำกำกับที่ตั้งเอง';
+    $legacy['date_label'] = 'ลงวันที่';
+    file_put_contents($directory.'/report.local.php', '<?php return ' . var_export($legacy, true) . ';');
+    $upgraded = $store->load();
+    $check($upgraded['director_label'] === $legacy['director_label'] && $upgraded['show_date'], 'Legacy custom labels and date option carry over');
     $input = ReportSettings::defaults();
     $input['director_name'] = 'นางสาวผู้ลงนาม ทดสอบ';
     $input['director_position'] = 'ครู รักษาการในตำแหน่งผู้อำนวยการศูนย์ส่งเสริมการเรียนรู้ระดับอำเภอทดสอบ';
     $input['recipient_title'] = 'ผู้อำนวยการศูนย์ส่งเสริมการเรียนรู้ระดับอำเภอทดสอบ';
     $input['reporter_position'] = 'ครูชำนาญการ';
+    $input['reviewer_name'] = 'นายผู้ตรวจสอบ ทดสอบ';
+    $input['reviewer_position'] = "หัวหน้างานคุณวุฒิ\r\nระดับมัธยมศึกษา";
     $input['signature_label'] = 'ลงลายมือชื่อ';
     $input['date_label'] = 'ลงวันที่';
     $input['unrecognized'] = 'must not persist';
     $saved = $store->save($input);
     $check((new ReportSettings($directory.'/report.local.php'))->load() === $saved, 'Values persist across instances');
+    $check($saved['reviewer_position'] === "หัวหน้างานคุณวุฒิ\nระดับมัธยมศึกษา", 'Reviewer position retains normalized line breaks');
     $check(!isset($saved['unrecognized']), 'Only supported settings persist');
     $check((fileperms($directory.'/report.local.php') & 0777) === 0600, 'Configuration permissions are private');
     $reject(fn() => $store->save(array_replace($input, ['director_name'=>str_repeat('ก',151)])), 'Reject overlong Unicode names');
     $reject(fn() => $store->save(array_replace($input, ['reporter_name'=>['bad']])), 'Reject array text fields');
+    $reject(fn() => $store->save(array_replace($input, ['reviewer_name'=>str_repeat('ก',151)])), 'Reject overlong reviewer names');
     $reject(fn() => $store->save(array_replace($input, ['show_director'=>['bad']])), 'Reject array checkbox fields');
     $check($store->load() === $saved, 'Rejected writes preserve the previous configuration');
     $unchecked = $input;
@@ -44,6 +63,12 @@ try {
         'summary'=>'ทดสอบรายงานโดยไม่ใช้ข้อมูลจริง','teacher_recommendation'=>'ติดตามการเรียนอย่างต่อเนื่อง'];
     $html = VisitReportPdf::html($visit, null, $saved);
     $check(str_contains($html, $saved['director_name']) && str_contains($html, nl2br(ReportSettings::directorPositionForReport($saved['director_position']), false)), 'Individual reports use the saved director and position');
+    $check(str_contains($html, '(นายผู้ตรวจสอบ ทดสอบ)') && str_contains($html, "หัวหน้างานคุณวุฒิ<br>\nระดับมัธยมศึกษา"), 'Individual reports use the saved reviewer and position');
+    $updated = $store->save(array_replace($saved, ['reviewer_name'=>'ผู้ตรวจสอบคนใหม่', 'director_name'=>'ผู้รับรองคนใหม่']));
+    $updatedHtml = VisitReportPdf::html($visit, null, $store->load());
+    $check(str_contains($updatedHtml, $updated['reviewer_name']) && str_contains($updatedHtml, $updated['director_name']) && !str_contains($updatedHtml, $saved['reviewer_name']), 'New reviewer and director appear after saving');
+    $datedHtml = VisitReportPdf::html($visit, null, array_replace($saved, ['show_date'=>true]));
+    $check(substr_count($datedHtml, 'ลงวันที่ ..........') === 3, 'Date option adds a line to each visible signer');
     $check(str_contains($html, "ครู รักษาการในตำแหน่ง<br>\nผู้อำนวยการ"), 'Legacy acting-director title starts the director position on a new line');
     $check(ReportSettings::directorPositionForReport('รองผู้อำนวยการ') === 'รองผู้อำนวยการ', 'Ordinary deputy-director titles remain intact');
     $check(ReportSettings::directorPositionForReport('ครู รักษาการในตำแหน่ง ผู้อำนวยการ สกร.ระดับอำเภอเสนา') === "ครู รักษาการในตำแหน่ง\nผู้อำนวยการ สกร.ระดับอำเภอเสนา", 'Existing spaced acting-director title splits before director');
@@ -68,7 +93,9 @@ try {
     $html = VisitReportPdf::html($visit, null, $hidden);
     $check(!str_contains($html, $saved['director_name']) && !str_contains($html, 'ลงวันที่ ..........'), 'Hidden director and dates are omitted');
     $hidden['show_reporter'] = false;
-    $check(!str_contains(VisitReportPdf::html($visit, null, $hidden), 'การลงนามรับรองรายงาน'), 'No empty signature section when both signers are hidden');
+    $check(str_contains(VisitReportPdf::html($visit, null, $hidden), '(นายผู้ตรวจสอบ ทดสอบ)'), 'Reviewer can be shown on their own');
+    $hidden['show_reviewer'] = false;
+    $check(!str_contains(VisitReportPdf::html($visit, null, $hidden), 'การลงนามรับรองรายงาน'), 'No empty signature section when all signers are hidden');
     $check(!str_contains(VisitReportPdf::html($visit, '', $saved), $saved['director_name']), 'Explicit blank per-report director override is respected');
     $homeOnly = array_replace($visit, ['home_lat'=>'14.318116','home_lng'=>'100.412223']);
     $homeUrl = 'https://www.google.com/maps?q=14.318116%2C%20100.412223';
@@ -104,7 +131,7 @@ try {
         $homeReport = array_replace($report, ['visits'=>[$homeOnly]]);
         file_put_contents($argv[1].'/home-qr-teacher.pdf', (new TeacherVisitReport(new PDO('sqlite::memory:')))->pdf($homeReport, null, $multiline));
         file_put_contents($argv[1].'/checkin-qr.pdf', (new VisitReportPdf())->pdf($bothGps, $multiline));
-        $singleSigner = array_replace($multiline, ['show_reporter'=>false,'signature_label'=>'ลงชื่อ']);
+        $singleSigner = array_replace($multiline, ['show_reporter'=>false,'show_reviewer'=>false,'signature_label'=>'ลงชื่อ']);
         file_put_contents($argv[1].'/single-signature.pdf', (new VisitReportPdf())->pdf($homeOnly, $singleSigner));
         file_put_contents($argv[1].'/two-photo-slots.pdf', $twoPhotoPdf);
     }

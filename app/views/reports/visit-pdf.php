@@ -58,8 +58,6 @@ table.formal-data {width:100%;border-collapse:collapse;font-size:15pt;table-layo
 .formal-photo .photo-crop {width:82mm;border-collapse:collapse;margin:0 auto}
 .formal-photo .photo-crop td {width:82mm;height:55mm;padding:0;border:0;background-repeat:no-repeat;background-position:50% 50%}
 .formal-photo img {vertical-align:middle}
-.formal-signatures {width:100%;font-size:15pt;border-collapse:collapse;page-break-inside:avoid;margin-top:2mm}
-.formal-signatures td {width:50%;border:0;text-align:center;padding:1.5mm 1mm;line-height:1.25}
 .formal-location {width:100%;border-collapse:collapse;font-size:14pt;background:#f0f4f8;page-break-inside:avoid}
 .formal-location td {border:0;padding:2.5mm;vertical-align:middle}
 .small {font-size:12pt;color:#657b94}
@@ -135,10 +133,10 @@ foreach($v['followups']??[] as $task): ?><p class="formal-caption"><?= $escape($
 <?php if($mapUrl): ?><br><a href="<?= $escape($mapUrl) ?>" style="color:#344d66">เปิดแผนที่<?= $escape($mapLabel) ?></a><?php endif; ?>
 </td><?php if($mapUrl): ?><td style="width:30mm;text-align:center"><barcode code="<?= $escape($mapUrl) ?>" type="QR" size="0.8" error="M" /><br><span class="small">สแกนเปิดแผนที่</span></td><?php endif; ?></tr></table>
 
-<?php if ($signatures['show_reporter'] || $signatures['show_director']): ?>
+<?php if ($signatures['show_reporter'] || $signatures['show_reviewer'] || $signatures['show_director']): ?>
 <div style="page-break-inside:avoid">
 <h2 class="formal-section">9. &nbsp; การลงนามรับรองรายงาน</h2>
-<?php $signatureTableClass = 'formal-signatures'; $reporterDefaultName = $teacherName; include APP_ROOT.'/app/views/reports/_signatures.php'; ?>
+<?php $reporterDefaultName = $teacherName; include APP_ROOT.'/app/views/reports/_signatures.php'; ?>
 </div>
 <?php endif; ?>
 </div>
