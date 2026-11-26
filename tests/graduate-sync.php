@@ -93,6 +93,24 @@ try {
     $api->duplicateCode = false;
     $summary = $sync->sync('1/2564');
     check($summary['term'] === '1/2564' && $summary['graduates'] === 2, 'Single-term sync remains supported');
+
+    $filters = ['term' => '1/2564', 'tracking_status' => 'untracked', 'search' => 'T125642', 'teacher_center_id' => 1];
+    $model->saveTracking($id, 1, [], 'ติดตามครั้งที่สอง', null);
+    $pdo->exec("INSERT INTO learning_centers VALUES (2, '0002')");
+    $pdo->exec("UPDATE graduates SET learning_center_id = 2, group_code = '230002' WHERE student_code = 'T125642'");
+    $mixedSummary = ['total' => 2, 'tracked' => 1, 'untracked' => 1];
+    check($model->trackingSummary($filters) === $mixedSummary, 'Summary counts each graduate once and ignores roster search and status');
+    check($model->getAll($filters, 1, 1)['total'] === 1, 'Roster search and status still apply before pagination');
+    $lastPage = $model->getAll($filters, 2, 1);
+    check($lastPage['page'] === 1 && count($lastPage['data']) === 1, 'Roster falls back to the last available page when a filtered page disappears');
+    check($model->trackingSummary(['term' => '2/2568']) === ['total' => 2, 'tracked' => 0, 'untracked' => 2], 'Summary changes with the selected term');
+    check($model->trackingSummary($filters + ['center_id' => 2]) === ['total' => 1, 'tracked' => 0, 'untracked' => 1], 'Summary follows the selected center');
+    check($model->trackingSummary($filters, ['230002']) === ['total' => 1, 'tracked' => 0, 'untracked' => 1], 'Summary is restricted to the assigned group');
+    check($model->trackingSummary($filters, []) === ['total' => 1, 'tracked' => 1, 'untracked' => 0], 'Summary falls back to the teacher center when no group is assigned');
+    check($model->trackingSummary(['term' => '1/2564'], []) === ['total' => 0, 'tracked' => 0, 'untracked' => 0], 'Teacher without a group or center sees zero counts');
+    $pendingId = (int)$pdo->query("SELECT id FROM graduates WHERE student_code = 'T125642'")->fetchColumn();
+    $model->saveTracking($pendingId, 1, ['career'], '', null);
+    check($model->trackingSummary($filters) === ['total' => 2, 'tracked' => 2, 'untracked' => 0], 'First tracking moves one graduate from untracked to tracked');
     echo "Passed $checks checks (isolated database)." . PHP_EOL;
 } finally {
     $pdo = null;

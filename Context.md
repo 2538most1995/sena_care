@@ -167,6 +167,7 @@ Tooltip ของ `[data-bs-toggle="tooltip"]` ใช้ `initTooltips()` ส่
 - เมนูหลักเปลี่ยนเป็น **"ติดตามผู้สำเร็จการศึกษา"** (`/graduates`) — ฟีเจอร์ followups เดิมยังอยู่ที่ `/followups` (เข้าจาก dashboard)
 - ดึงข้อมูลจาก SDL API endpoint **`graduates`** (มี `term` filter เช่น `1/2569`) ผ่าน `GraduateSyncService` แล้วเก็บในตาราง `graduates` (แมป `group_code` → `learning_centers`)
 - ครูตำบลเห็นเฉพาะผู้สำเร็จการศึกษาใน `assigned_groups` ของตน (จาก snapshot ของครู), ผู้ดูแล/ผู้บริหารเห็นทั้งหมด
+- หน้า `/graduates` สรุปจำนวนผู้สำเร็จการศึกษาทั้งหมด ติดตามแล้ว และยังไม่ได้ติดตาม ตามภาคเรียน กลุ่มเรียน และสิทธิ์ของผู้ใช้ ช่องค้นหาและตัวกรองสถานะใช้กับรายชื่อใต้การ์ด ระบบนับผู้มีบันทึกผลการติดตามอย่างน้อยหนึ่งรายการเป็นคนเดียว
 - ฟอร์มบันทึกผล: 3 หมวด (`study`, `career`, `development`) + ข้อความเพิ่มเติม (≤5,000 ตัวอักษร) + รูป 1 รูป
 - รูปถูกย่อด้วย `ImageUploader` (GD, กว้าง ≤ `graduate_image_max_width` = 1000px, JPEG quality 70) เก็บที่ `public/uploads/graduates/`
 - ประวัติการติดตามเป็น append-only ใน `graduate_trackings`

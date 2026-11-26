@@ -53,6 +53,29 @@
         </div>
     </form>
 
+    <section class="mb-4" aria-labelledby="graduateSummaryTitle">
+        <h5 class="fw-bold mb-3" id="graduateSummaryTitle">
+            <?= $filters['term'] !== '' ? 'สรุปภาคเรียน ' . e($filters['term']) : 'สรุปผู้สำเร็จการศึกษา' ?>
+        </h5>
+        <div class="row g-2 g-md-3">
+            <?php foreach ([
+                'total' => ['primary', 'bi-award-fill', 'ผู้สำเร็จการศึกษาทั้งหมด'],
+                'tracked' => ['success', 'bi-clipboard2-check-fill', 'ติดตามแล้ว'],
+                'untracked' => ['warning', 'bi-hourglass-split', 'ยังไม่ได้ติดตาม'],
+            ] as $key => [$color, $icon, $label]): ?>
+            <div class="<?= $key === 'total' ? 'col-12' : 'col-6' ?> col-sm-4">
+                <div class="stat-card stat-card-<?= $color ?> flex-row align-items-center gap-2 gap-lg-3">
+                    <div class="stat-icon mb-0" aria-hidden="true"><i class="bi <?= $icon ?>"></i></div>
+                    <div>
+                        <div class="stat-label"><?= $label ?></div>
+                        <div class="stat-value mb-0"><?= number_format($trackingSummary[$key]) ?> <span class="fs-6 text-muted fw-normal">คน</span></div>
+                    </div>
+                </div>
+            </div>
+            <?php endforeach; ?>
+        </div>
+    </section>
+
     <p>พบ <?= number_format($roster['total']) ?> คน</p>
 
     <div class="card border-0 shadow-sm">
@@ -70,7 +93,7 @@
                 </thead>
                 <tbody>
                 <?php foreach ($roster['data'] as $g): $count = (int)$g['tracking_count']; ?>
-                    <tr data-graduate-id="<?= (int)$g['id'] ?>">
+                    <tr data-graduate-id="<?= (int)$g['id'] ?>" data-graduate-tracked="<?= $count > 0 ? 'true' : 'false' ?>">
                         <td>
                             <strong><?= e($g['full_name']) ?></strong>
                             <br><small class="text-muted"><?= e($g['student_code']) ?></small>
@@ -103,8 +126,8 @@
                     <tr>
                         <td colspan="6" class="text-center py-5 text-muted">
                             <i class="bi bi-award fs-1 d-block mb-2 text-secondary opacity-50"></i>
-                            <span class="d-block">ไม่พบผู้สำเร็จการศึกษา</span>
-                            <?php if (isAdmin()): ?>
+                            <span class="d-block">ไม่พบผู้สำเร็จการศึกษาตามตัวกรอง</span>
+                            <?php if (isAdmin() && !$filters['center_id'] && !$trackingSummary['total']): ?>
                             <small class="d-block mt-1">กด "ดึงข้อมูลจาก API" เพื่อนำเข้าข้อมูลผู้สำเร็จการศึกษาของภาคเรียนที่เลือก</small>
                             <?php endif; ?>
                         </td>
@@ -115,7 +138,7 @@
         </div>
     </div>
 
-    <div class="mt-3"><?= paginationHtml($page, $roster['total_pages'], url('graduates'), ['term' => $filters['term'], 'search' => $filters['search'], 'center_id' => $filters['center_id'], 'tracking_status' => $filters['tracking_status']]) ?></div>
+    <div class="mt-3"><?= paginationHtml($roster['page'], $roster['total_pages'], url('graduates'), ['term' => $filters['term'], 'search' => $filters['search'], 'center_id' => $filters['center_id'], 'tracking_status' => $filters['tracking_status']]) ?></div>
 </div>
 
 <div class="modal fade" id="graduatePanelModal" tabindex="-1" aria-labelledby="graduatePanelTitle" aria-hidden="true">

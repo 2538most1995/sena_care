@@ -6,6 +6,8 @@ if (!defined('APP_ROOT')) die('Direct access not permitted');
  */
 class Graduate
 {
+    private const HAS_TRACKING = 'EXISTS (SELECT 1 FROM graduate_trackings gt WHERE gt.graduate_id = g.id)';
+
     public function __construct(private PDO $pdo) {}
 
     /** Distinct graduation terms that have synced graduates (newest first). */
@@ -24,41 +26,18 @@ class Graduate
      */
     public function getAll(array $filters, int $page, int $perPage, ?array $teacherGroupCodes = null): array
     {
-        $where = ['1 = 1'];
-        $params = [];
-
-        if (!empty($filters['term'])) {
-            $where[] = 'g.graduation_term = ?';
-            $params[] = $filters['term'];
-        }
+        [$where, $params] = $this->scopeConditions($filters, $teacherGroupCodes);
         if (!empty($filters['search'])) {
             $like = '%' . trim($filters['search']) . '%';
             $where[] = '(g.full_name LIKE ? OR g.student_code LIKE ?)';
             $params[] = $like;
             $params[] = $like;
         }
-        if (!empty($filters['center_id'])) {
-            $where[] = 'g.learning_center_id = ?';
-            $params[] = (int)$filters['center_id'];
-        }
         $trackingStatus = $filters['tracking_status'] ?? '';
         if ($trackingStatus === 'tracked') {
-            $where[] = 'EXISTS(SELECT 1 FROM graduate_trackings gt WHERE gt.graduate_id = g.id)';
+            $where[] = self::HAS_TRACKING;
         } elseif ($trackingStatus === 'untracked') {
-            $where[] = 'NOT EXISTS(SELECT 1 FROM graduate_trackings gt WHERE gt.graduate_id = g.id)';
-        }
-
-        if ($teacherGroupCodes !== null) {
-            if ($teacherGroupCodes) {
-                $placeholders = implode(',', array_fill(0, count($teacherGroupCodes), '?'));
-                $where[] = "g.group_code IN ($placeholders)";
-                foreach ($teacherGroupCodes as $code) $params[] = $code;
-            } elseif (!empty($filters['teacher_center_id'])) {
-                $where[] = 'g.learning_center_id = ?';
-                $params[] = (int)$filters['teacher_center_id'];
-            } else {
-                $where[] = '1 = 0';
-            }
+            $where[] = 'NOT ' . self::HAS_TRACKING;
         }
 
         $whereClause = implode(' AND ', $where);
@@ -66,6 +45,8 @@ class Graduate
         $countStmt = $this->pdo->prepare('SELECT COUNT(*) FROM graduates g WHERE ' . $whereClause);
         $countStmt->execute($params);
         $total = (int)$countStmt->fetchColumn();
+        $totalPages = max(1, (int)ceil($total / $perPage));
+        $page = min($page, $totalPages);
 
         $offset = ($page - 1) * $perPage;
         $sql = 'SELECT g.*,
@@ -86,8 +67,53 @@ class Graduate
             'total'       => $total,
             'page'        => $page,
             'per_page'    => $perPage,
-            'total_pages' => max(1, (int)ceil($total / $perPage)),
+            'total_pages' => $totalPages,
         ];
+    }
+
+    /** @return array{total:int, tracked:int, untracked:int} */
+    public function trackingSummary(array $filters, ?array $teacherGroupCodes = null): array
+    {
+        [$where, $params] = $this->scopeConditions($filters, $teacherGroupCodes);
+        $stmt = $this->pdo->prepare(
+            'SELECT COUNT(*) AS total, COUNT(CASE WHEN ' . self::HAS_TRACKING . ' THEN 1 END) AS tracked
+             FROM graduates g WHERE ' . implode(' AND ', $where)
+        );
+        $stmt->execute($params);
+        $counts = $stmt->fetch();
+        $total = (int)$counts['total'];
+        $tracked = (int)$counts['tracked'];
+
+        return ['total' => $total, 'tracked' => $tracked, 'untracked' => $total - $tracked];
+    }
+
+    private function scopeConditions(array $filters, ?array $teacherGroupCodes): array
+    {
+        $where = ['1 = 1'];
+        $params = [];
+
+        if (!empty($filters['term'])) {
+            $where[] = 'g.graduation_term = ?';
+            $params[] = $filters['term'];
+        }
+        if (!empty($filters['center_id'])) {
+            $where[] = 'g.learning_center_id = ?';
+            $params[] = (int)$filters['center_id'];
+        }
+        if ($teacherGroupCodes !== null) {
+            if ($teacherGroupCodes) {
+                $placeholders = implode(',', array_fill(0, count($teacherGroupCodes), '?'));
+                $where[] = "g.group_code IN ($placeholders)";
+                foreach ($teacherGroupCodes as $code) $params[] = $code;
+            } elseif (!empty($filters['teacher_center_id'])) {
+                $where[] = 'g.learning_center_id = ?';
+                $params[] = (int)$filters['teacher_center_id'];
+            } else {
+                $where[] = '1 = 0';
+            }
+        }
+
+        return [$where, $params];
     }
 
     public function findById(int $id): ?array

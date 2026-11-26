@@ -314,6 +314,7 @@ function initGraduatePanel() {
     let requestVersion = 0;
     let trigger = null;
     let saving = false;
+    let refreshRosterOnClose = false;
     let previewUrl = null;
 
     function clearPreview() {
@@ -415,6 +416,10 @@ function initGraduatePanel() {
         if (saving) event.preventDefault();
     });
     modalEl.addEventListener('hidden.bs.modal', function () {
+        if (refreshRosterOnClose) {
+            window.location.reload();
+            return;
+        }
         ++requestVersion;
         clearPreview();
         panel.replaceChildren();
@@ -448,6 +453,7 @@ function initGraduatePanel() {
             render(result.data);
             const row = document.querySelector(`[data-graduate-id="${Number(result.data.graduate_id)}"]`);
             if (row) {
+                refreshRosterOnClose ||= row.dataset.graduateTracked === 'false';
                 const cell = row.querySelector('[data-tracking-status] .record-value') || row.querySelector('[data-tracking-status]');
                 const badge = document.createElement('span');
                 badge.className = 'badge bg-success';

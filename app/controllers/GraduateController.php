@@ -42,6 +42,7 @@ class GraduateController
 
         $page = max(1, (int)($_GET['page'] ?? 1));
         $teacherGroups = isTeacher() ? $this->teacherGroupCodes(currentUserId()) : null;
+        $trackingSummary = $this->model->trackingSummary($filters, $teacherGroups);
         $roster = $this->model->getAll($filters, $page, 20, $teacherGroups);
         $centers = (new LearningCenter())->getActive();
 
