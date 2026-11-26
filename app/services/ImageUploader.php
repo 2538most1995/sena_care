@@ -48,20 +48,27 @@ class ImageUploader
             throw new RuntimeException('ไม่สามารถอ่านรูปภาพได้');
         }
 
+        $orientation = 1;
+        if ($mime === 'image/jpeg' && function_exists('exif_read_data')) {
+            $exif = @exif_read_data($file['tmp_name'], 'IFD0');
+            $orientation = (int)($exif['Orientation'] ?? 1);
+        }
         $width = imagesx($source);
         $height = imagesy($source);
+        $displayWidth = $orientation >= 5 && $orientation <= 8 ? $height : $width;
 
-        // Downsize only when wider than the limit; always re-encode to JPEG.
-        if ($width > $maxWidth) {
-            $newWidth = $maxWidth;
-            $newHeight = max(1, (int)round($height * $maxWidth / $width));
+        // Use the oriented width, but resize first so rotation needs less memory.
+        if ($displayWidth > $maxWidth) {
+            $scale = $maxWidth / $displayWidth;
+            $newWidth = max(1, (int)round($width * $scale));
+            $newHeight = max(1, (int)round($height * $scale));
             $target = imagecreatetruecolor($newWidth, $newHeight);
             $white = imagecolorallocate($target, 255, 255, 255);
             imagefilledrectangle($target, 0, 0, $newWidth, $newHeight, $white);
             imagecopyresampled($target, $source, 0, 0, 0, 0, $newWidth, $newHeight, $width, $height);
-            imagedestroy($source);
             $source = $target;
         }
+        $source = self::applyOrientation($source, $orientation);
 
         $directory = APP_ROOT . '/public/uploads/' . trim($subdir, '/');
         if (!is_dir($directory) && !mkdir($directory, 0755, true) && !is_dir($directory)) {
@@ -71,11 +78,32 @@ class ImageUploader
         $name = $prefix . '_' . date('Ymd_His') . '_' . bin2hex(random_bytes(8)) . '.jpg';
         $fullPath = $directory . '/' . $name;
         if (!imagejpeg($source, $fullPath, $quality)) {
-            imagedestroy($source);
             throw new RuntimeException('ไม่สามารถบันทึกรูปภาพได้');
         }
-        imagedestroy($source);
 
         return 'public/uploads/' . trim($subdir, '/') . '/' . $name;
+    }
+
+    private static function applyOrientation(GdImage $source, int $orientation): GdImage
+    {
+        if (in_array($orientation, [2, 5, 7], true)) {
+            imageflip($source, IMG_FLIP_HORIZONTAL);
+        } elseif ($orientation === 4) {
+            imageflip($source, IMG_FLIP_VERTICAL);
+        }
+
+        $angle = match ($orientation) {
+            3 => 180,
+            5, 8 => 90,
+            6, 7 => -90,
+            default => 0,
+        };
+        if ($angle === 0) return $source;
+
+        $rotated = imagerotate($source, $angle, 0);
+        if ($rotated === false) {
+            throw new RuntimeException('ไม่สามารถปรับทิศทางรูปภาพได้');
+        }
+        return $rotated;
     }
 }
