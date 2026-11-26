@@ -21,6 +21,7 @@ class GraduateFixtureApi extends SdlApiClient
     public bool $outage = false;
     public bool $wrongTerm = false;
     public bool $duplicateCode = false;
+    public bool $repeatCompletion = false;
     public function enabled(): bool { return true; }
     public function request(string $path, ?array $body = null): array
     {
@@ -32,10 +33,17 @@ class GraduateFixtureApi extends SdlApiClient
         if ($this->outage && $term === '1/2569' && $page === 2) throw new RuntimeException('fixture outage');
         $code = 'T' . str_replace('/', '', $term) . $page;
         if ($this->duplicateCode) $code = 'DUPLICATE';
+        $level = 2;
+        $name = $this->duplicateCode ? 'รายการขัดแย้ง ' . $page : 'ผู้สำเร็จการศึกษาทดสอบ';
+        if ($this->repeatCompletion && ($term === '1/2564' || ($term === '2/2568' && $page === 1))) {
+            $code = 'T125641';
+            $level = $term === '1/2564' && $page === 1 ? 2 : 3;
+            $name = 'ผู้เรียน   ทดลอง';
+        }
         return ['data' => [[
             'code' => $code,
-            'name' => ['full_name' => 'ผู้สำเร็จการศึกษาทดสอบ'],
-            'level' => ['id' => 2, 'label' => 'มัธยมศึกษาตอนต้น'],
+            'name' => ['full_name' => $name],
+            'level' => ['id' => $level, 'label' => $level === 2 ? 'มัธยมศึกษาตอนต้น' : 'มัธยมศึกษาตอนปลาย'],
             'group' => ['code' => '220001', 'name' => 'กลุ่มทดสอบ'],
             'graduation_term' => $this->wrongTerm ? '2/2563' : $term,
         ]], 'meta' => ['pagination' => ['last_page' => 2]]];
@@ -89,8 +97,10 @@ try {
     catch (RuntimeException $e) { check(str_contains($e->getMessage(), 'ไม่ตรง'), 'Unexpected API fallback term rejected'); }
     $api->wrongTerm = false;
     $api->duplicateCode = true;
+    $beforeConflict = (int)$pdo->query('SELECT COUNT(*) FROM graduates')->fetchColumn();
     try { $sync->syncHistory(); throw new LogicException('Expected duplicate rejection'); }
-    catch (RuntimeException $e) { check(str_contains($e->getMessage(), 'ซ้ำข้าม'), 'Duplicate codes across terms rejected before writes'); }
+    catch (RuntimeException $e) { check(str_contains($e->getMessage(), 'รายละเอียดไม่ตรงกัน'), 'Conflicting copies of one completion are rejected'); }
+    check((int)$pdo->query('SELECT COUNT(*) FROM graduates')->fetchColumn() === $beforeConflict, 'Conflicting completion rolls back the import');
     $api->duplicateCode = false;
     $summary = $sync->sync('1/2564');
     check($summary['term'] === '1/2564' && $summary['graduates'] === 2, 'Single-term sync remains supported');
@@ -98,6 +108,12 @@ try {
     $filters = ['term' => '1/2564', 'tracking_status' => 'untracked', 'search' => 'T125642', 'teacher_center_id' => 1];
     $photoPath = 'public/uploads/graduates/test-evidence.jpg';
     $secondTrackingId = $model->saveTracking($id, 1, [], 'ติดตามครั้งที่สอง', $photoPath);
+    $model->setTrackingImageRotation($secondTrackingId, $id, 90);
+    $model->updateTracking($secondTrackingId, $id, [], 'แก้รายละเอียด', $photoPath);
+    check((int)$model->findTracking($secondTrackingId, $id)['image_rotation'] === 90, 'Editing the note preserves the photo rotation');
+    $model->updateTracking($secondTrackingId, $id, [], 'แนบใหม่', 'replacement.jpg');
+    check((int)$model->findTracking($secondTrackingId, $id)['image_rotation'] === 0, 'A replacement photo starts in its original orientation');
+    $model->updateTracking($secondTrackingId, $id, [], 'ติดตามครั้งที่สอง', $photoPath);
     $pdo->exec("INSERT INTO learning_centers VALUES (2, '0002')");
     $pdo->exec("UPDATE graduates SET learning_center_id = 2, group_code = '230002' WHERE student_code = 'T125642'");
     $mixedSummary = ['total' => 2, 'tracked' => 1, 'untracked' => 1];
@@ -126,6 +142,21 @@ try {
     check($model->getAll($term + ['tracking_status' => 'untracked'], 1, 20)['total'] === 1 && count($model->trackings($id)) === 2, 'Untracked filter excludes cancelled records while history retains them');
     $model->saveTracking($id, 1, ['study'], '', null);
     check($model->trackingSummary($term)['tracked'] === 2, 'A graduate can be tracked again after cancellation');
+
+    $api->repeatCompletion = true;
+    $sync->syncHistory();
+    $allTerms = ['term' => 'all', 'search' => 'ผู้เรียน ทดลอง'];
+    $matches = $model->getAll($allTerms, 1, 20)['data'];
+    check(count($matches) === 3 && $matches[0]['graduation_term'] === '2/2568', 'Name search finds distinct completions across terms, newest first');
+    check($model->getAll(['term' => '1/2564'] + $allTerms, 1, 20)['total'] === 2, 'Selecting a term retains distinct levels within that term');
+    check($model->getAll(['search' => '%'] + $allTerms, 1, 20)['total'] === 0, 'Search interprets percent signs literally');
+    $repeatId = (int)$matches[0]['id'];
+    check($repeatId !== $id && !$model->trackings($repeatId), 'A new completion has its own ID and history');
+    $model->saveTracking($repeatId, 1, ['career'], 'ผลติดตามมัธยมศึกษาตอนปลาย', null);
+    $sync->syncHistory();
+    check((int)$model->getAll($allTerms, 1, 20)['data'][0]['id'] === $repeatId
+        && (int)$model->findTracking($originalTrackingId, $id)['graduate_id'] === $id
+        && $model->trackings($repeatId)[0]['other_detail'] === 'ผลติดตามมัธยมศึกษาตอนปลาย', 'Resync preserves both completion IDs and their tracking histories');
     echo "Passed $checks checks (isolated database)." . PHP_EOL;
 } finally {
     $pdo = null;

@@ -59,7 +59,8 @@ $isEdit = !empty($tracking);
                 <?php if (!empty($tracking['image_path'])): ?>
                 <div class="d-flex align-items-center gap-3 mt-2">
                     <a href="<?= e($baseUrl . '/' . $tracking['image_path']) ?>" data-lightbox data-alt="ภาพหลักฐานเดิม" title="คลิกเพื่อดูรูปขนาดเต็ม">
-                        <img src="<?= e($baseUrl . '/' . $tracking['image_path']) ?>" alt="ภาพหลักฐานเดิม" class="tracking-photo">
+                        <img src="<?= e($baseUrl . '/' . $tracking['image_path']) ?>" alt="ภาพหลักฐานเดิม" class="tracking-photo"
+                             data-photo-rotation="<?= (int)$tracking['image_rotation'] ?>">
                     </a>
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" name="remove_image" value="1" id="removeGradPhoto">

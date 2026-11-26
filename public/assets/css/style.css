@@ -1691,8 +1691,9 @@ a:hover {
 }
 
 .lightbox-img {
+    --lightbox-photo-height: 88vh;
     max-width: min(92vw, 1200px);
-    max-height: 88vh;
+    max-height: var(--lightbox-photo-height);
     width: auto;
     height: auto;
     border-radius: 12px;
@@ -1705,6 +1706,33 @@ a:hover {
 
 .lightbox-overlay.show .lightbox-img {
     transform: scale(1);
+}
+
+img[data-photo-rotation="90"] { rotate: 90deg; }
+img[data-photo-rotation="180"] { rotate: 180deg; }
+img[data-photo-rotation="270"] { rotate: 270deg; }
+
+.lightbox-img:is([data-photo-rotation="90"], [data-photo-rotation="270"]) {
+    max-width: min(var(--lightbox-photo-height), 1200px);
+    max-height: 92vw;
+}
+
+.lightbox-overlay.has-rotation-tools .lightbox-img {
+    --lightbox-photo-height: 68vh;
+    --lightbox-photo-height: 68dvh;
+}
+
+.lightbox-rotation {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 1rem;
+    padding-inline: 1rem;
+    cursor: default;
+}
+
+.lightbox-rotation p {
+    min-height: 1.25rem;
+    margin-top: 0.35rem;
 }
 
 .lightbox-close {

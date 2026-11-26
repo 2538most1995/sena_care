@@ -58,16 +58,8 @@ class GraduateSyncService
 
         $rows = [];
         $counts = [];
-        $seen = [];
         foreach ($terms as $term) {
             $termRows = $this->fetchTerm($term);
-            foreach ($termRows as $row) {
-                $code = trim((string)($row['code'] ?? ''));
-                if ($code !== '' && isset($seen[$code]) && $seen[$code] !== $term) {
-                    throw new RuntimeException('พบรหัสนักศึกษาซ้ำข้ามภาคเรียน กรุณาตรวจสอบข้อมูลต้นทางก่อนนำเข้า');
-                }
-                if ($code !== '') $seen[$code] = $term;
-            }
             $counts[$term] = count($termRows);
             $rows = array_merge($rows, $termRows);
         }
@@ -116,12 +108,13 @@ class GraduateSyncService
             'INSERT INTO graduates(student_code, full_name, level_id, level_label, group_code, group_name, graduation_term, learning_center_id, synced_at)
              VALUES(?,?,?,?,?,?,?,?,NOW())
              ON DUPLICATE KEY UPDATE
-                full_name = VALUES(full_name), level_id = VALUES(level_id), level_label = VALUES(level_label),
-                group_code = VALUES(group_code), group_name = VALUES(group_name), graduation_term = VALUES(graduation_term),
+                full_name = VALUES(full_name), level_label = VALUES(level_label),
+                group_code = VALUES(group_code), group_name = VALUES(group_name),
                 learning_center_id = VALUES(learning_center_id), synced_at = NOW()'
         );
 
         $count = 0;
+        $seen = [];
         $this->pdo->beginTransaction();
         try {
             foreach ($rows as $graduate) {
@@ -129,7 +122,7 @@ class GraduateSyncService
                 if ($code === '') continue;
 
                 $name = trim((string)($graduate['name']['full_name'] ?? ''));
-                $levelId = (int)($graduate['level']['id'] ?? 0) ?: null;
+                $levelId = (int)($graduate['level']['id'] ?? 0);
                 $levelLabel = trim((string)($graduate['level']['label'] ?? ''));
                 $groupCode = trim((string)($graduate['group']['code'] ?? ''));
                 $groupName = trim((string)($graduate['group']['name'] ?? ''));
@@ -143,7 +136,16 @@ class GraduateSyncService
                     $centerId = $centerByCode[$suffix] ?? $centerByCode[ltrim($suffix, '0')] ?? null;
                 }
 
-                $upsert->execute([$code, $name, $levelId, $levelLabel, $groupCode, $groupName, $termValue, $centerId]);
+                $key = json_encode([$code, $termValue, $levelId], JSON_THROW_ON_ERROR);
+                $values = [$code, $name, $levelId, $levelLabel, $groupCode, $groupName, $termValue, $centerId];
+                if (isset($seen[$key])) {
+                    if ($seen[$key] !== $values) {
+                        throw new RuntimeException('พบข้อมูลการสำเร็จการศึกษาซ้ำและรายละเอียดไม่ตรงกัน กรุณาตรวจสอบข้อมูลต้นทาง');
+                    }
+                    continue;
+                }
+                $seen[$key] = $values;
+                $upsert->execute($values);
                 $count++;
             }
             $this->pdo->commit();

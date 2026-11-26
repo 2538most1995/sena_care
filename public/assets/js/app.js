@@ -12,6 +12,7 @@ document.addEventListener('DOMContentLoaded', function () {
     initLightbox();
     initTooltips();
     initThaiDateTimePickers();
+    initGraduateSearch();
     initGraduatePanel();
     initBackLinks();
     initStudentPhones();
@@ -159,7 +160,7 @@ async function apiFetch(url, options = {}) {
         const response = await fetch(url, options);
         return await response.json();
     } catch (err) {
-        console.error('API Fetch error:', err);
+        if (err.name !== 'AbortError') console.error('API Fetch error:', err);
         return { success: false, message: 'เกิดข้อผิดพลาดในการเชื่อมต่อเครือข่าย' };
     }
 }
@@ -258,15 +259,34 @@ function initLightbox() {
     overlay.innerHTML = `
         <button type="button" class="lightbox-close" aria-label="ปิด">&times;</button>
         <img class="lightbox-img" alt="">
+        <div class="lightbox-rotation d-none">
+            <div class="d-flex flex-wrap justify-content-center gap-2" role="group" aria-label="หมุนรูปหลักฐาน">
+                <button type="button" class="btn btn-sm btn-light" data-rotate-photo="-90"><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>หมุนซ้าย</button>
+                <button type="button" class="btn btn-sm btn-light" data-rotate-photo="90"><i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>หมุนขวา</button>
+                <button type="button" class="btn btn-sm btn-light" data-rotate-photo="reset">คืนมุมเดิม</button>
+            </div>
+            <p class="mb-0 text-white small text-center" role="status"></p>
+        </div>
     `;
     document.body.appendChild(overlay);
 
     const img = overlay.querySelector('.lightbox-img');
+    const controls = overlay.querySelector('.lightbox-rotation');
+    const rotationStatus = controls.querySelector('[role="status"]');
+    const rotationButtons = controls.querySelectorAll('[data-rotate-photo]');
     let lastFocus = null;
+    let activeTrigger = null;
+    let savingRotation = false;
 
-    function open(src, alt) {
+    function open(trigger, src, alt) {
         if (!src) return;
         lastFocus = document.activeElement;
+        activeTrigger = trigger;
+        const canRotate = Boolean(trigger.dataset.photoRotateUrl);
+        img.dataset.photoRotation = trigger.querySelector('img')?.dataset.photoRotation || '0';
+        controls.classList.toggle('d-none', !canRotate);
+        overlay.classList.toggle('has-rotation-tools', canRotate);
+        rotationStatus.textContent = '';
         // Keep focus inside Bootstrap's active modal when viewing its photos.
         (document.querySelector('.modal.show') || document.body).appendChild(overlay);
         img.src = src;
@@ -277,6 +297,7 @@ function initLightbox() {
     }
 
     function close() {
+        activeTrigger = null;
         overlay.classList.remove('show');
         document.body.classList.remove('lightbox-open');
         img.removeAttribute('src');
@@ -284,13 +305,38 @@ function initLightbox() {
         if (lastFocus && typeof lastFocus.focus === 'function') lastFocus.focus();
     }
 
+    controls.addEventListener('click', async function (event) {
+        const button = event.target.closest('[data-rotate-photo]');
+        const trigger = activeTrigger;
+        const preview = trigger?.querySelector('img');
+        if (!button || !trigger?.dataset.photoRotateUrl || !preview || savingRotation) return;
+        const previous = Number(preview.dataset.photoRotation || 0);
+        const change = button.dataset.rotatePhoto;
+        const angle = change === 'reset' ? 0 : (previous + Number(change) + 360) % 360;
+        if (angle === previous) return;
+
+        savingRotation = true;
+        rotationButtons.forEach(control => { control.disabled = true; });
+        img.dataset.photoRotation = String(angle);
+        rotationStatus.textContent = 'กำลังบันทึก…';
+        const body = new URLSearchParams({ rotation: String(angle), photo_key: trigger.dataset.photoKey });
+        const result = await apiFetch(trigger.dataset.photoRotateUrl, { method: 'POST', body, signal: AbortSignal.timeout(8000) });
+        savingRotation = false;
+        rotationButtons.forEach(control => { control.disabled = false; });
+        if (result.success) preview.dataset.photoRotation = String(result.data.rotation);
+        if (activeTrigger === trigger) {
+            img.dataset.photoRotation = preview.dataset.photoRotation;
+            rotationStatus.textContent = result.message || 'บันทึกมุมหมุนไม่สำเร็จ';
+        }
+    });
+
     document.addEventListener('click', function (e) {
         const trigger = e.target.closest('[data-lightbox]');
         if (trigger) {
             if (trigger.tagName === 'A') e.preventDefault();
             const src = trigger.getAttribute('data-lightbox') || trigger.getAttribute('href');
             const alt = trigger.getAttribute('data-alt') || (trigger.querySelector('img') ? trigger.querySelector('img').alt : '');
-            open(src, alt);
+            open(trigger, src, alt);
             return;
         }
         if (e.target === overlay || e.target.closest('.lightbox-close')) {
@@ -305,6 +351,63 @@ function initLightbox() {
             close();
         }
     }, true);
+}
+
+/** Search the scoped graduate roster as the user types, keeping the filter form in place. */
+function initGraduateSearch() {
+    const form = document.getElementById('graduateFilters');
+    if (!form) return;
+    const results = document.getElementById('graduateResults');
+    const status = document.getElementById('graduateFilterStatus');
+    const syncTerm = document.getElementById('gradSyncTerm');
+    const search = form.elements.namedItem('search');
+    const term = form.elements.namedItem('term');
+    let timer;
+    let pending;
+
+    async function refresh() {
+        clearTimeout(timer);
+        pending?.abort();
+        const request = new AbortController();
+        pending = request;
+        const destination = new URL(form.action);
+        destination.search = new URLSearchParams(new FormData(form)).toString();
+        results.setAttribute('aria-busy', 'true');
+        status.classList.remove('d-none', 'text-danger');
+        status.textContent = 'กำลังค้นหา…';
+        const result = await apiFetch(destination, { signal: request.signal });
+        if (pending !== request || request.signal.aborted) return;
+        results.removeAttribute('aria-busy');
+        if (!result.success || typeof result.data?.html !== 'string') {
+            status.classList.add('text-danger');
+            status.textContent = result.message || 'ค้นหาไม่สำเร็จ กรุณาลองอีกครั้ง';
+            return;
+        }
+        results.innerHTML = result.data.html;
+        labelRecordTables(results);
+        term.value = result.data.term;
+        if (syncTerm) syncTerm.value = term.value;
+        status.classList.add('d-none');
+        history.replaceState(history.state, '', destination);
+    }
+
+    function schedule(event) {
+        if (event.isComposing) return;
+        if (search.value.trim()) term.value = 'all';
+        pending?.abort();
+        clearTimeout(timer);
+        timer = setTimeout(refresh, 300);
+    }
+
+    search.addEventListener('input', schedule);
+    search.addEventListener('compositionend', schedule);
+    form.addEventListener('change', event => {
+        if (event.target.matches('select')) refresh();
+    });
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        refresh();
+    });
 }
 
 /** Graduate details, editing and uploads stay on the filtered roster. */
@@ -888,8 +991,8 @@ function createMapMarkerIcon(color = null) {
 }
 
 // Label compact record cards from the real table headings; no duplicated row data.
-document.addEventListener('DOMContentLoaded', function () {
-    document.querySelectorAll('.records-table').forEach(table => {
+function labelRecordTables(root) {
+    root.querySelectorAll('.records-table').forEach(table => {
         const labels = [...table.querySelectorAll('thead th')].map(h => h.textContent.trim());
         table.querySelectorAll('tbody tr').forEach(row => [...row.cells].forEach((cell,i) => {
             cell.dataset.label = labels[i] || '';
@@ -898,4 +1001,5 @@ document.addEventListener('DOMContentLoaded', function () {
             cell.appendChild(value);
         }));
     });
-});
+}
+document.addEventListener('DOMContentLoaded', () => labelRecordTables(document));

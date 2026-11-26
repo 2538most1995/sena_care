@@ -88,8 +88,12 @@ $activeCount = count(array_filter($trackings, static fn($tracking) => $tracking[
                         </div>
 
                         <?php if (!empty($t['image_path'])): ?>
-                            <a class="tracking-evidence" href="<?= e($baseUrl . '/' . $t['image_path']) ?>" data-lightbox data-alt="ภาพหลักฐานการติดตามผู้สำเร็จการศึกษา" title="คลิกเพื่อดูรูปขนาดเต็ม">
-                                <img src="<?= e($baseUrl . '/' . $t['image_path']) ?>" alt="ภาพหลักฐานการติดตาม" class="tracking-photo" loading="lazy">
+                            <a class="tracking-evidence" href="<?= e($baseUrl . '/' . $t['image_path']) ?>" data-lightbox data-alt="ภาพหลักฐานการติดตามผู้สำเร็จการศึกษา" title="คลิกเพื่อดูรูปขนาดเต็ม"
+                               <?php if ($canTrack && $t['cancelled_at'] === null): ?>
+                               data-photo-rotate-url="<?= e(url($trackingPath . '/rotate')) ?>" data-photo-key="<?= e(hash('sha256', $t['image_path'])) ?>"
+                               <?php endif; ?>>
+                                <img src="<?= e($baseUrl . '/' . $t['image_path']) ?>" alt="ภาพหลักฐานการติดตาม" class="tracking-photo" loading="lazy"
+                                     data-photo-rotation="<?= (int)$t['image_rotation'] ?>">
                                 <span><i class="bi bi-arrows-fullscreen me-1" aria-hidden="true"></i>ดูรูปหลักฐาน</span>
                             </a>
                         <?php endif; ?>

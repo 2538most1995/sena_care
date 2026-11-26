@@ -30,20 +30,25 @@ class GraduateController
 
         $filters = [
             'term'            => trim((string)($_GET['term'] ?? '')),
-            'search'          => trim((string)($_GET['search'] ?? '')),
+            'search'          => mb_substr(trim(mb_scrub((string)($_GET['search'] ?? ''))), 0, 100),
             'center_id'       => (int)($_GET['center_id'] ?? 0),
             'tracking_status' => $_GET['tracking_status'] ?? '',
             'teacher_center_id' => currentLearningCenterId() ?? 0,
         ];
         $terms = $this->model->terms();
-        if ($filters['term'] === '' && $terms) {
-            $filters['term'] = $terms[0];
+        if ($filters['term'] === '') {
+            $filters['term'] = $filters['search'] !== '' ? 'all' : ($terms[0] ?? 'all');
         }
 
         $page = max(1, (int)($_GET['page'] ?? 1));
         $teacherGroups = isTeacher() ? $this->teacherGroupCodes(currentUserId()) : null;
         $trackingSummary = $this->model->trackingSummary($filters, $teacherGroups);
         $roster = $this->model->getAll($filters, $page, 20, $teacherGroups);
+        if (isAjaxRequest()) {
+            ob_start();
+            include APP_ROOT . '/app/views/graduates/_results.php';
+            jsonResponse(true, '', ['html' => ob_get_clean(), 'term' => $filters['term']]);
+        }
         $centers = (new LearningCenter())->getActive();
 
         $pageTitle = 'ติดตามผู้สำเร็จการศึกษา';
@@ -221,6 +226,39 @@ class GraduateController
         redirect(url('graduates/' . $graduateId));
     }
 
+    public function rotateTrackingImage(int $graduateId, int $trackingId): void
+    {
+        requireRole('super_admin', 'admin', 'teacher');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Allow: POST');
+            jsonResponse(false, 'รองรับการบันทึกด้วย POST เท่านั้น', null, 405);
+        }
+        requireCsrf();
+        $this->requireAccessibleGraduate($graduateId);
+        $rotation = $_POST['rotation'] ?? '';
+        $photoKey = $_POST['photo_key'] ?? '';
+        if (!in_array($rotation, ['0', '90', '180', '270'], true) || !is_string($photoKey)) {
+            jsonResponse(false, 'มุมหมุนรูปภาพไม่ถูกต้อง', null, 422);
+        }
+
+        try {
+            $this->pdo->beginTransaction();
+            $tracking = $this->model->findTracking($trackingId, $graduateId, true);
+            if (!$tracking || $tracking['cancelled_at'] !== null || empty($tracking['image_path'])
+                || !hash_equals(hash('sha256', $tracking['image_path']), $photoKey)) {
+                $this->pdo->rollBack();
+                jsonResponse(false, 'รูปหลักฐานหรือสถานะรายการเปลี่ยนแล้ว กรุณาเปิดรายการใหม่', null, 409);
+            }
+            $this->model->setTrackingImageRotation($trackingId, $graduateId, (int)$rotation);
+            $this->pdo->commit();
+        } catch (Throwable $error) {
+            if ($this->pdo->inTransaction()) $this->pdo->rollBack();
+            error_log('Graduate photo rotation: ' . $error->getMessage());
+            jsonResponse(false, 'บันทึกมุมหมุนไม่สำเร็จ กรุณาลองอีกครั้ง', null, 500);
+        }
+        jsonResponse(true, 'บันทึกมุมหมุนแล้ว', ['rotation' => (int)$rotation]);
+    }
+
     private function requireAccessibleGraduate(int $id): array
     {
         $graduate = $this->model->findById($id);
@@ -288,7 +326,7 @@ class GraduateController
         try {
             $summary = (new GraduateSyncService(new SdlApiClient(), $this->pdo))->syncHistory();
             setFlash('success', 'ดึงข้อมูลผู้สำเร็จการศึกษาตั้งแต่ภาคเรียน ' . $summary['from_term'] . ' ถึง ' . $summary['term'] . ' รวม ' . count($summary['terms']) . ' ภาคเรียน จำนวน ' . number_format($summary['graduates']) . ' คน');
-            if ($term === '' || !array_key_exists($term, $summary['terms'])) $term = $summary['term'];
+            if ($term !== 'all' && !array_key_exists($term, $summary['terms'])) $term = $summary['term'];
         } catch (Throwable $e) {
             error_log('Graduate sync: ' . $e->getMessage());
             setFlash('danger', 'ดึงข้อมูลไม่สำเร็จ: ' . $e->getMessage());

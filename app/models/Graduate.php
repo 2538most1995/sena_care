@@ -27,9 +27,10 @@ class Graduate
     public function getAll(array $filters, int $page, int $perPage, ?array $teacherGroupCodes = null): array
     {
         [$where, $params] = $this->scopeConditions($filters, $teacherGroupCodes);
-        if (!empty($filters['search'])) {
-            $like = '%' . trim($filters['search']) . '%';
-            $where[] = '(g.full_name LIKE ? OR g.student_code LIKE ?)';
+        $words = preg_split('/\s+/u', $filters['search'] ?? '', -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        foreach ($words as $word) {
+            $like = '%' . strtr($word, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+            $where[] = "(g.full_name LIKE ? ESCAPE '!' OR g.student_code LIKE ? ESCAPE '!')";
             $params[] = $like;
             $params[] = $like;
         }
@@ -57,7 +58,7 @@ class Graduate
                 WHERE ' . $whereClause . '
                 ORDER BY CAST(SUBSTRING_INDEX(g.graduation_term, CHAR(47), -1) AS UNSIGNED) DESC,
                          CAST(SUBSTRING_INDEX(g.graduation_term, CHAR(47), 1) AS UNSIGNED) DESC,
-                         g.group_name ASC, g.full_name ASC
+                         g.group_name ASC, g.full_name ASC, g.id ASC
                 LIMIT ? OFFSET ?';
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute(array_merge($params, [$perPage, $offset]));
@@ -92,7 +93,7 @@ class Graduate
         $where = ['1 = 1'];
         $params = [];
 
-        if (!empty($filters['term'])) {
+        if (!empty($filters['term']) && $filters['term'] !== 'all') {
             $where[] = 'g.graduation_term = ?';
             $params[] = $filters['term'];
         }
@@ -170,11 +171,22 @@ class Graduate
         $json = json_encode(array_values(array_unique($categories)), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
         $stmt = $this->pdo->prepare(
             'UPDATE graduate_trackings
-             SET categories = ?, other_detail = ?, image_path = ?
+             SET categories = ?, other_detail = ?,
+                 image_rotation = CASE WHEN image_path <=> ? THEN image_rotation ELSE 0 END,
+                 image_path = ?
              WHERE id = ? AND graduate_id = ? AND cancelled_at IS NULL'
         );
-        $stmt->execute([$json, $detail !== '' ? $detail : null, $imagePath, $trackingId, $graduateId]);
+        $stmt->execute([$json, $detail !== '' ? $detail : null, $imagePath, $imagePath, $trackingId, $graduateId]);
         return $stmt->rowCount() > 0;
+    }
+
+    public function setTrackingImageRotation(int $trackingId, int $graduateId, int $rotation): void
+    {
+        $stmt = $this->pdo->prepare(
+            'UPDATE graduate_trackings SET image_rotation = ?
+             WHERE id = ? AND graduate_id = ? AND image_path IS NOT NULL AND cancelled_at IS NULL'
+        );
+        $stmt->execute([$rotation, $trackingId, $graduateId]);
     }
 
     public function cancelTracking(int $trackingId, int $graduateId, int $userId): bool
