@@ -26,6 +26,28 @@ $unit = $allTerms ? 'รายการ' : 'คน';
     </div>
 </section>
 
+<section class="mb-4" aria-labelledby="graduateOutcomesTitle">
+    <h5 class="fw-bold mb-1" id="graduateOutcomesTitle">ผลลัพธ์หลังสำเร็จการศึกษา</h5>
+    <p class="text-muted small mb-3">นับจากผลการติดตามที่ยังมีผล <?= $allTerms ? 'หนึ่งรายการ' : 'หนึ่งคน' ?>อาจอยู่ได้หลายหมวด</p>
+    <div class="row g-2 g-md-3">
+        <?php foreach ([
+            'study' => ['primary', 'bi-mortarboard-fill'],
+            'career' => ['success', 'bi-briefcase-fill'],
+            'development' => ['info', 'bi-people-fill'],
+        ] as $key => [$color, $icon]): ?>
+        <div class="col-12 col-md-4">
+            <div class="stat-card stat-card-<?= $color ?> flex-row align-items-center gap-2 gap-lg-3">
+                <div class="stat-icon mb-0" aria-hidden="true"><i class="bi <?= $icon ?>"></i></div>
+                <div>
+                    <div class="stat-label"><?= e(Graduate::OUTCOME_LABELS[$key]) ?></div>
+                    <div class="stat-value mb-0"><?= number_format($trackingSummary['outcomes'][$key]) ?> <span class="fs-6 text-muted fw-normal"><?= $unit ?></span></div>
+                </div>
+            </div>
+        </div>
+        <?php endforeach; ?>
+    </div>
+</section>
+
 <p>พบ <?= number_format($roster['total']) ?> <?= $unit ?></p>
 
 <div class="card border-0 shadow-sm">
@@ -43,7 +65,7 @@ $unit = $allTerms ? 'รายการ' : 'คน';
             </thead>
             <tbody>
             <?php foreach ($roster['data'] as $g): $count = (int)$g['tracking_count']; ?>
-                <tr data-graduate-id="<?= (int)$g['id'] ?>" data-graduate-tracked="<?= $count > 0 ? 'true' : 'false' ?>">
+                <tr data-graduate-id="<?= (int)$g['id'] ?>">
                     <td>
                         <strong><?= e($g['full_name']) ?></strong>
                         <br><small class="text-muted"><?= e($g['student_code']) ?></small>

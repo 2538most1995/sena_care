@@ -8,13 +8,6 @@ require_once APP_ROOT . '/app/services/ImageUploader.php';
 
 class GraduateController
 {
-    /** Outcome categories shown on the tracking form. */
-    public const CATEGORIES = [
-        'study'       => 'การศึกษาต่อ',
-        'career'      => 'การประกอบอาชีพ',
-        'development' => 'การพัฒนาตนเองและสังคม/ชุมชน',
-    ];
-
     private Graduate $model;
     private PDO $pdo;
 
@@ -64,7 +57,7 @@ class GraduateController
 
         $graduate = $this->requireAccessibleGraduate($id);
         $trackings = $this->model->trackings($id);
-        $categories = self::CATEGORIES;
+        $categories = Graduate::OUTCOME_LABELS;
         $canTrack = hasRole('super_admin', 'admin', 'teacher');
 
         if (isAjaxRequest()) {
@@ -93,7 +86,7 @@ class GraduateController
 
         $submitted = $_POST['categories'] ?? [];
         $submitted = is_array($submitted) ? $submitted : [];
-        $categories = array_values(array_intersect(array_keys(self::CATEGORIES), $submitted));
+        $categories = array_values(array_intersect(array_keys(Graduate::OUTCOME_LABELS), $submitted));
         $detail = trim((string)($_POST['other_detail'] ?? ''));
 
         if (!$categories && $detail === '') {
@@ -147,7 +140,7 @@ class GraduateController
         if ($method === 'POST') {
             $submitted = $_POST['categories'] ?? [];
             $submitted = is_array($submitted) ? $submitted : [];
-            $categories = array_values(array_intersect(array_keys(self::CATEGORIES), $submitted));
+            $categories = array_values(array_intersect(array_keys(Graduate::OUTCOME_LABELS), $submitted));
             $detail = trim((string)($_POST['other_detail'] ?? ''));
             if (!$categories && $detail === '') {
                 if (isAjaxRequest()) jsonResponse(false, 'กรุณาเลือกหมวดผลลัพธ์หรือพิมพ์รายละเอียดอย่างน้อยหนึ่งอย่าง', null, 422);
@@ -190,7 +183,7 @@ class GraduateController
             redirect(url('graduates/' . $graduateId));
         }
 
-        $categories = self::CATEGORIES;
+        $categories = Graduate::OUTCOME_LABELS;
         [$graduateDocuments, $documentsUnavailable] = $this->graduateDocuments($graduate);
         if (isAjaxRequest()) {
             $isPanel = true;
@@ -290,7 +283,7 @@ class GraduateController
     private function panelResponse(array $graduate, array $trackings, string $message = ''): void
     {
         [$graduateDocuments, $documentsUnavailable] = $this->graduateDocuments($graduate);
-        $categories = self::CATEGORIES;
+        $categories = Graduate::OUTCOME_LABELS;
         $canTrack = hasRole('super_admin', 'admin', 'teacher');
         $isPanel = true;
         ob_start();

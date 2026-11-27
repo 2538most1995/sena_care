@@ -684,11 +684,10 @@ function initGraduatePanel() {
                 return;
             }
             render(result.data);
+            refreshRosterOnClose = true;
             const row = document.querySelector(`[data-graduate-id="${Number(result.data.graduate_id)}"]`);
             if (row) {
                 const tracked = Number(result.data.tracking_count) > 0;
-                refreshRosterOnClose ||= row.dataset.graduateTracked !== String(tracked);
-                row.dataset.graduateTracked = String(tracked);
                 const cell = row.querySelector('[data-tracking-status] .record-value') || row.querySelector('[data-tracking-status]');
                 const badge = document.createElement('span');
                 badge.className = tracked ? 'badge bg-success' : 'badge bg-secondary';

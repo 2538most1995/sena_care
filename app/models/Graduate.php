@@ -6,6 +6,12 @@ if (!defined('APP_ROOT')) die('Direct access not permitted');
  */
 class Graduate
 {
+    public const OUTCOME_LABELS = [
+        'study' => 'การศึกษาต่อ',
+        'career' => 'การประกอบอาชีพ',
+        'development' => 'การพัฒนาตนเองและสังคม/ชุมชน',
+    ];
+
     private const HAS_TRACKING = 'EXISTS (SELECT 1 FROM graduate_trackings gt WHERE gt.graduate_id = g.id AND gt.cancelled_at IS NULL)';
 
     public function __construct(private PDO $pdo) {}
@@ -72,20 +78,28 @@ class Graduate
         ];
     }
 
-    /** @return array{total:int, tracked:int, untracked:int} */
+    /** Count each completion once overall and once per outcome in its active history. */
     public function trackingSummary(array $filters, ?array $teacherGroupCodes = null): array
     {
         [$where, $params] = $this->scopeConditions($filters, $teacherGroupCodes);
-        $stmt = $this->pdo->prepare(
-            'SELECT COUNT(*) AS total, COUNT(CASE WHEN ' . self::HAS_TRACKING . ' THEN 1 END) AS tracked
-             FROM graduates g WHERE ' . implode(' AND ', $where)
+        $categories = array_keys(self::OUTCOME_LABELS);
+        $outcomeCounts = array_map(
+            static fn(string $key) => "COUNT(DISTINCT CASE WHEN JSON_CONTAINS(gt.categories, JSON_QUOTE(?)) THEN g.id END) AS {$key}",
+            $categories
         );
-        $stmt->execute($params);
+        $stmt = $this->pdo->prepare(
+            'SELECT COUNT(DISTINCT g.id) AS total, COUNT(DISTINCT gt.graduate_id) AS tracked, ' . implode(', ', $outcomeCounts) . '
+             FROM graduates g LEFT JOIN graduate_trackings gt ON gt.graduate_id = g.id AND gt.cancelled_at IS NULL
+             WHERE ' . implode(' AND ', $where)
+        );
+        $stmt->execute(array_merge($categories, $params));
         $counts = $stmt->fetch();
         $total = (int)$counts['total'];
         $tracked = (int)$counts['tracked'];
+        $outcomes = [];
+        foreach ($categories as $category) $outcomes[$category] = (int)$counts[$category];
 
-        return ['total' => $total, 'tracked' => $tracked, 'untracked' => $total - $tracked];
+        return ['total' => $total, 'tracked' => $tracked, 'untracked' => $total - $tracked, 'outcomes' => $outcomes];
     }
 
     private function scopeConditions(array $filters, ?array $teacherGroupCodes): array
