@@ -39,8 +39,11 @@ class TeacherVisitReport
         $director = $signatures['director_name'];
         $pdf=VisitReportPdf::document('รายงานผลการเยี่ยมบ้านผู้เรียน - '.$report['teacher']['firstname'].' '.$report['teacher']['lastname']);
         ob_start(); include APP_ROOT.'/app/views/reports/teacher-pdf.php'; $html=ob_get_clean();
-        // Keep each visit below PCRE's HTML size limit for large teacher rosters.
-        foreach (explode('<!--REPORT_CHUNK-->', $html) as $chunk) $pdf->WriteHTML($chunk);
+        $pdf->WriteHTML($html);
+        foreach ($report['visits'] as $visit) {
+            $pdf->AddPage();
+            VisitReportPdf::writeVisit($pdf, $visit, $signatures);
+        }
         return $pdf->Output('',\Mpdf\Output\Destination::STRING_RETURN);
     }
 }

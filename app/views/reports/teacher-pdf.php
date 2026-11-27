@@ -25,8 +25,3 @@ body {font-family:thsarabun;font-size:16pt;line-height:1.3;color:#263c53} h1{fon
 </tbody></table>
 <p>จึงเรียนมาเพื่อโปรดทราบและพิจารณาแนวทางช่วยเหลือผู้เรียนตามความเหมาะสม</p>
 <?php $reporterDefaultName = $name; include APP_ROOT.'/app/views/reports/_signatures.php'; ?>
-<?php foreach($report['visits'] as $v): ?>
-<!--REPORT_CHUNK-->
-<pagebreak />
-<?= VisitReportPdf::html($v,$director,$signatures) ?>
-<?php endforeach; ?>

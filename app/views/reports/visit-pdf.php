@@ -86,13 +86,6 @@ table.formal-data {width:100%;border-collapse:collapse;font-size:15pt;table-layo
 <?php $pairs($sections['needs']); ?>
 <?php if($sections['other']): ?><h2 class="formal-section">ผลสำรวจเพิ่มเติม</h2><?php $notes($sections['other']); endif; ?>
 
-<!--REPORT_CHUNK-->
-<pagebreak />
-<div class="formal-evidence">
-<div class="formal-title">
-    <h1>หลักฐานประกอบการเยี่ยมบ้านและการรับรองรายงาน</h1>
-    <p class="formal-subtitle"><?= $escape($studentName) ?> &nbsp; | &nbsp; รหัส <?= $escape($v['student_code']) ?> &nbsp; | &nbsp; <?= $escape(thaiDate($v['visit_date'])) ?></p>
-</div>
 <h2 class="formal-section">5. &nbsp; สรุปผลการเยี่ยมและข้อเสนอแนะ</h2>
 <?php
 $summaryItems=[['ผลการเยี่ยมบ้าน',$v['summary']??'']];
@@ -104,6 +97,13 @@ foreach($sections['recommendation'] as $item) {
 }
 $notes($summaryItems);
 ?>
+
+<!--REPORT_CHUNK-->
+<div class="formal-evidence">
+<div class="formal-title">
+    <h1>หลักฐานประกอบการเยี่ยมบ้านและการรับรองรายงาน</h1>
+    <p class="formal-subtitle"><?= $escape($studentName) ?> &nbsp; | &nbsp; รหัส <?= $escape($v['student_code']) ?> &nbsp; | &nbsp; <?= $escape(thaiDate($v['visit_date'])) ?></p>
+</div>
 <h2 class="formal-section">6. &nbsp; ภาพประกอบการเยี่ยมบ้าน (<?= count($v['photos']) ?> รูป)</h2>
 <?php foreach(array_chunk($v['photos'],2) as $pairIndex=>$pair): ?>
 <table class="formal-photo"><tr>
@@ -125,6 +125,7 @@ if(!empty($v['next_followup_date'])) $followup.=' • กำหนด '.thaiDate
 $notes([['การติดตามผล',$followup]]);
 foreach($v['followups']??[] as $task): ?><p class="formal-caption"><?= $escape($task['title']) ?> (<?= $escape(['pending'=>'รอดำเนินการ','in_progress'=>'กำลังดำเนินการ','completed'=>'เสร็จสิ้น','cancelled'=>'ยกเลิก'][$task['status']]??$task['status']) ?>) <?= !empty($task['due_date'])?'กำหนด '.$escape(thaiDate($task['due_date'])):'' ?></p><?php endforeach; ?>
 
+<div style="page-break-inside:avoid">
 <h2 class="formal-section">8. &nbsp; การยืนยันพิกัด GPS และแผนที่</h2>
 <table class="formal-location"><tr><td>
 <b>พิกัดเช็คอิน:</b> <?= $escape($checkin??'ไม่ได้บันทึก') ?><br>
@@ -134,9 +135,8 @@ foreach($v['followups']??[] as $task): ?><p class="formal-caption"><?= $escape($
 </td><?php if($mapUrl): ?><td style="width:30mm;text-align:center"><barcode code="<?= $escape($mapUrl) ?>" type="QR" size="0.8" error="M" /><br><span class="small">สแกนเปิดแผนที่</span></td><?php endif; ?></tr></table>
 
 <?php if ($signatures['show_reporter'] || $signatures['show_reviewer'] || $signatures['show_director']): ?>
-<div style="page-break-inside:avoid">
 <h2 class="formal-section">9. &nbsp; การลงนามรับรองรายงาน</h2>
 <?php $reporterDefaultName = $teacherName; include APP_ROOT.'/app/views/reports/_signatures.php'; ?>
-</div>
 <?php endif; ?>
+</div>
 </div>

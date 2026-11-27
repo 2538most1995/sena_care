@@ -52,11 +52,24 @@ try {
         $check(str_starts_with($pdfs[$name],'%PDF-'), $name.': PDF renders');
         if (count($images)<=2) $check(preg_match_all('~/Type\s*/Page\b~',$pdfs[$name])===2, $name.': photos, QR and signatures fit two pages');
     }
+    $detailedVisit = array_replace($visit, [
+        'photos'=>[$photo('wide'),$photo('portrait')],
+        'home_lat'=>null, 'home_lng'=>null,
+        'checkin_latitude'=>'14.322556', 'checkin_longitude'=>'100.402158',
+        'summary'=>"ผู้เรียนทำงานเป็นกะและเตรียมส่งงานช่วงเย็น\nตรวจดูพื้นที่สำหรับอ่านหนังสือและทำแบบฝึกหัด\nพูดคุยกับผู้เรียนและผู้ดูแลเรื่องการเข้าชั้นเรียน",
+        'problem'=>"ตารางงานเปลี่ยนทุกสัปดาห์\nการเดินทางไปศูนย์ใช้เวลานาน\nช่วงกลางวันใช้อุปกรณ์ร่วมกับคนในครอบครัว",
+        'student_need'=>"ขอรับเอกสารสำหรับทบทวนบทเรียนที่บ้าน\nขอนัดครูในช่วงวันหยุด\nต้องการวางแผนเรียนต่อควบคู่กับการทำงาน",
+        'teacher_recommendation'=>"นัดส่งงานหลังเลิกงานและตกลงช่องทางติดต่อ\nประสานครูประจำกลุ่มเพื่อเตรียมเอกสาร\nประเมินผลการติดตามในรอบถัดไป",
+        'followup_required'=>true, 'next_followup_date'=>'2026-11-15',
+        'followups'=>[['title'=>'ติดตามแผนส่งงานกับผู้เรียน','status'=>'pending','due_date'=>'2026-11-15']],
+    ]);
+    $pdfs['detailed'] = (new VisitReportPdf())->pdf($detailedVisit, $signatures);
+    $check(preg_match_all('~/Type\s*/Page\b~', $pdfs['detailed']) === 2, 'Detailed visit, two photos, check-in QR and all signers fit two A4 pages');
     $report = ['teacher'=>['prefix'=>'นาย','firstname'=>'ครู','lastname'=>'ทดสอบ','organization_name'=>'ศูนย์ทดสอบ'],
         'term'=>['term_name'=>'2/2569'],'assigned'=>1,'visitedStudents'=>1,'highRisk'=>0,'photoCount'=>2,
-        'visits'=>[$visit+['photos'=>[$photo('wide'),$photo('standard')]]]];
+        'visits'=>[$detailedVisit]];
     $pdfs['teacher'] = (new TeacherVisitReport(new PDO('sqlite::memory:')))->pdf($report,null,$signatures);
-    $check(preg_match_all('~/Type\s*/Page\b~',$pdfs['teacher'])===3, 'Teacher report uses the same two-page photo layout');
+    $check(preg_match_all('~/Type\s*/Page\b~',$pdfs['teacher'])===3, 'Teacher report keeps the detailed visit on two pages after the summary cover');
     $missing = $visit+['photos'=>[$photo('absent')]];
     $check(str_contains(VisitReportPdf::html($missing,null,$signatures),'ไม่พบไฟล์รูปภาพแนบ'), 'Missing files retain the existing placeholder');
     foreach ($hashes as $name=>$hash) $check(hash_file('sha256',APP_ROOT.'/public/uploads/visits/'.$name.'.png')===$hash, $name.': original remains unchanged');

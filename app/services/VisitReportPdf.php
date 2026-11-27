@@ -72,7 +72,18 @@ class VisitReportPdf
     public function pdf(array $visit, ?array $signatures = null): string
     {
         $pdf=self::document('รายงานผลการเยี่ยมบ้านผู้เรียน - '.$visit['firstname'].' '.$visit['lastname']);
-        foreach(explode('<!--REPORT_CHUNK-->',self::html($visit, null, $signatures)) as $chunk) $pdf->WriteHTML($chunk);
+        self::writeVisit($pdf, $visit, $signatures);
         return $pdf->Output('',\Mpdf\Output\Destination::STRING_RETURN);
+    }
+
+    public static function writeVisit(\Mpdf\Mpdf $pdf, array $visit, ?array $signatures): void
+    {
+        [$body, $evidence] = explode('<!--REPORT_CHUNK-->', self::html($visit, null, $signatures), 2);
+        $firstPage = max(1, $pdf->page);
+        $pdf->WriteHTML($body);
+
+        // Reuse the continuation page when the summary has already overflowed.
+        if ($pdf->page === $firstPage) $pdf->AddPage();
+        $pdf->WriteHTML($evidence);
     }
 }
