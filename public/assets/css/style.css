@@ -2063,8 +2063,40 @@ body.lightbox-open {
 }
 
 /* ============================================================
-   17. Graduate tracking — outcome tiles, history cards, form
+   17. Graduate tracking — summary cards, outcome tiles, history, form
    ============================================================ */
+.graduate-summary-row {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(8rem, 1fr);
+    overflow-x: auto;
+    scrollbar-width: thin;
+    padding: 0.25rem 0.125rem 0.5rem;
+}
+
+.graduate-summary-row:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+.graduate-summary-row .stat-card {
+    height: auto;
+}
+
+.graduate-summary-row .stat-icon {
+    width: 2rem;
+    height: 2rem;
+    font-size: 1rem;
+}
+
+.graduate-summary-row .stat-value {
+    font-size: clamp(1.35rem, 1.8vw, 1.65rem);
+}
+
+.graduate-summary-row .stat-value .small {
+    font-size: 0.8rem;
+}
+
 .outcome-grid {
     display: grid;
     grid-template-columns: 1fr;

@@ -2,50 +2,31 @@
 if (!defined('APP_ROOT')) die();
 $allTerms = $filters['term'] === 'all';
 $unit = $allTerms ? 'รายการ' : 'คน';
+$cards = [
+    ['primary', 'bi-award-fill', 'ผู้สำเร็จการศึกษาทั้งหมด', $trackingSummary['total']],
+    ['success', 'bi-clipboard2-check-fill', 'ติดตามแล้ว', $trackingSummary['tracked']],
+    ['warning', 'bi-hourglass-split', 'ยังไม่ได้ติดตาม', $trackingSummary['untracked']],
+    ['primary', 'bi-mortarboard-fill', Graduate::OUTCOME_LABELS['study'], $trackingSummary['outcomes']['study']],
+    ['success', 'bi-briefcase-fill', Graduate::OUTCOME_LABELS['career'], $trackingSummary['outcomes']['career']],
+    ['info', 'bi-people-fill', Graduate::OUTCOME_LABELS['development'], $trackingSummary['outcomes']['development']],
+];
 ?>
 <section class="mb-4" aria-labelledby="graduateSummaryTitle">
-    <h5 class="fw-bold mb-3" id="graduateSummaryTitle">
+    <h5 class="fw-bold mb-2" id="graduateSummaryTitle">
         <?= $allTerms ? 'สรุปทุกภาคเรียน' : 'สรุปภาคเรียน ' . e($filters['term']) ?>
     </h5>
-    <div class="row g-2 g-md-3">
-        <?php foreach ([
-            'total' => ['primary', 'bi-award-fill', 'ผู้สำเร็จการศึกษาทั้งหมด'],
-            'tracked' => ['success', 'bi-clipboard2-check-fill', 'ติดตามแล้ว'],
-            'untracked' => ['warning', 'bi-hourglass-split', 'ยังไม่ได้ติดตาม'],
-        ] as $key => [$color, $icon, $label]): ?>
-        <div class="<?= $key === 'total' ? 'col-12' : 'col-6' ?> col-sm-4">
-            <div class="stat-card stat-card-<?= $color ?> flex-row align-items-center gap-2 gap-lg-3">
-                <div class="stat-icon mb-0" aria-hidden="true"><i class="bi <?= $icon ?>"></i></div>
-                <div>
-                    <div class="stat-label"><?= $label ?></div>
-                    <div class="stat-value mb-0"><?= number_format($trackingSummary[$key]) ?> <span class="fs-6 text-muted fw-normal"><?= $unit ?></span></div>
-                </div>
+    <div class="graduate-summary-row gap-2" tabindex="0" role="group" aria-label="การ์ดสรุปผล">
+        <?php foreach ($cards as [$color, $icon, $label, $count]): ?>
+        <div class="stat-card stat-card-<?= e($color) ?> p-2 p-lg-3 justify-content-between gap-2">
+            <div class="stat-label"><?= e($label) ?></div>
+            <div class="d-flex align-items-center gap-2">
+                <div class="stat-icon mb-0" aria-hidden="true"><i class="bi <?= e($icon) ?>"></i></div>
+                <div class="stat-value mb-0"><?= number_format($count) ?> <span class="small text-muted fw-normal"><?= $unit ?></span></div>
             </div>
         </div>
         <?php endforeach; ?>
     </div>
-</section>
-
-<section class="mb-4" aria-labelledby="graduateOutcomesTitle">
-    <h5 class="fw-bold mb-1" id="graduateOutcomesTitle">ผลลัพธ์หลังสำเร็จการศึกษา</h5>
-    <p class="text-muted small mb-3">นับจากผลการติดตามที่ยังมีผล <?= $allTerms ? 'หนึ่งรายการ' : 'หนึ่งคน' ?>อาจอยู่ได้หลายหมวด</p>
-    <div class="row g-2 g-md-3">
-        <?php foreach ([
-            'study' => ['primary', 'bi-mortarboard-fill'],
-            'career' => ['success', 'bi-briefcase-fill'],
-            'development' => ['info', 'bi-people-fill'],
-        ] as $key => [$color, $icon]): ?>
-        <div class="col-12 col-md-4">
-            <div class="stat-card stat-card-<?= $color ?> flex-row align-items-center gap-2 gap-lg-3">
-                <div class="stat-icon mb-0" aria-hidden="true"><i class="bi <?= $icon ?>"></i></div>
-                <div>
-                    <div class="stat-label"><?= e(Graduate::OUTCOME_LABELS[$key]) ?></div>
-                    <div class="stat-value mb-0"><?= number_format($trackingSummary['outcomes'][$key]) ?> <span class="fs-6 text-muted fw-normal"><?= $unit ?></span></div>
-                </div>
-            </div>
-        </div>
-        <?php endforeach; ?>
-    </div>
+    <p class="text-muted small mt-1 mb-0">ผลลัพธ์อ้างอิงจากการติดตามที่ยังมีผล <?= $allTerms ? 'หนึ่งรายการ' : 'หนึ่งคน' ?>อาจอยู่ได้หลายหมวด</p>
 </section>
 
 <p>พบ <?= number_format($roster['total']) ?> <?= $unit ?></p>
