@@ -4,8 +4,8 @@ $answers = $survey['answers'] ?? [];
 $activeIds = [];
 $sections = [];
 foreach ($questions as $q) {
-    $activeIds[(int)$q['id']] = true;
-    $val = array_key_exists($q['id'], $answers) ? $answers[$q['id']] : (array_key_exists((int)$q['id'], $answers) ? $answers[(int)$q['id']] : null);
+    $activeIds[$q['id']] = true;
+    $val = $answers[$q['id']] ?? null;
     if ($val === null || $val === '') continue;
     $decoded = json_decode((string)$val, true);
     if (is_array($decoded)) $val = implode(', ', $decoded);
@@ -13,15 +13,14 @@ foreach ($questions as $q) {
 }
 $retired = [];
 foreach ($answers as $qid => $val) {
-    if (isset($activeIds[(int)$qid])) continue;
+    if (isset($activeIds[$qid])) continue;
     if ($val === null || $val === '') continue;
     $decoded = json_decode((string)$val, true);
-    $retired[] = ['question' => 'คำถาม #' . (int)$qid . ' (เลิกใช้แล้ว)', 'answer' => is_array($decoded) ? implode(', ', $decoded) : (string)$val];
+    $retired[] = ['question' => 'คำถาม #' . $qid, 'answer' => is_array($decoded) ? implode(', ', $decoded) : (string)$val];
 }
 $isCancelled = !empty($survey['cancelled_at']);
 $canCreate = canCreateSurveyForCenter((int)($survey['learning_center_id'] ?? 0));
 $canCancel = canCancelRecords();
-$canEdit = $canCreate || $canCancel;
 ?>
 <div class="container-fluid px-3 px-md-4 py-3 visit-record-page"><div class="mx-auto" style="max-width:900px">
 

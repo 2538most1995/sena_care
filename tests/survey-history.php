@@ -11,11 +11,12 @@ else $pdo->sqliteCreateFunction('NOW', $now);
 $pdo->exec('CREATE TABLE users(id INTEGER, firstname TEXT, lastname TEXT, username TEXT);
 CREATE TABLE students(id INTEGER, prefix TEXT, firstname TEXT, lastname TEXT, student_code TEXT);
 CREATE TABLE enrollments(id INTEGER, student_id INTEGER, academic_term_id INTEGER, learning_center_id INTEGER, group_name TEXT);
-CREATE TABLE student_surveys(id INTEGER, enrollment_id INTEGER, surveyed_by INTEGER, surveyed_at TEXT, answers_json TEXT, cancelled_at TEXT, cancelled_by INTEGER);
+CREATE TABLE student_surveys(id INTEGER, enrollment_id INTEGER, surveyed_by INTEGER, surveyed_at TEXT, answers_json TEXT, cancelled_at TEXT, cancelled_by INTEGER, revision INTEGER DEFAULT 1, note TEXT);
 INSERT INTO users VALUES(1,"ครู","ทดสอบ","teacher");
 INSERT INTO students VALUES(1,"นาย","ผู้เรียน","ทดสอบ","TEST001");
 INSERT INTO enrollments VALUES(1,1,1,1,"กลุ่มทดสอบ"),(2,1,2,1,"กลุ่มทดสอบ");
-INSERT INTO student_surveys VALUES(1,1,1,"2026-11-07 10:00:00","{}",NULL,NULL),(2,1,1,"2026-11-07 11:00:00","{}","2026-11-07 12:00:00",1),(3,2,1,"2026-11-07 13:00:00","{}",NULL,NULL);');
+INSERT INTO student_surveys(id,enrollment_id,surveyed_by,surveyed_at,answers_json,cancelled_at,cancelled_by)
+VALUES(1,1,1,"2026-11-07 10:00:00","{}",NULL,NULL),(2,1,1,"2026-11-07 11:00:00","{}","2026-11-07 12:00:00",1),(3,2,1,"2026-11-07 13:00:00","{}",NULL,NULL);');
 $model = new StudentSurvey($pdo);
 $checks = 0;
 function check(bool $valid, string $message): void {

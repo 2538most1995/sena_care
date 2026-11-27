@@ -32,7 +32,7 @@ class VisitController
      */
     public function history(): void
     {
-        requireLogin();
+        requireRole('super_admin','admin','teacher','executive');
 
         $page = max(1, (int)($_GET['page'] ?? 1));
         $perPage = max(1,min(100,(int)($_GET['per_page'] ?? 25)));
@@ -61,18 +61,15 @@ class VisitController
 
     public function index(): void
     {
-        requireLogin();
+        requireRole('super_admin','admin','teacher','executive');
         $page=max(1,(int)($_GET['page']??1));
-        $filters=['term_id'=>(int)($_GET['term_id']??currentTermId()),'search'=>trim($_GET['search']??''),
+        $terms=$this->termModel->getActiveTerms();
+        $filters=['term_id'=>(int)($_GET['term_id']??currentTermId()??($terms[0]['id']??0)),'search'=>trim($_GET['search']??''),
             'teacher_id'=>isTeacher()?currentUserId():null,'center_id'=>(int)($_GET['center_id']??0),
             'level'=>$_GET['level']??'','visit_status'=>$_GET['visit_status']??''];
-        $studentsData=$this->studentModel->getAll($filters,$page,20);
+        $studentsData=$this->studentModel->getAll($filters+['activity'=>'visit'],$page,20);
         $visitRounds=$this->visitModel->forEnrollments(array_column($studentsData['data'],'enrollment_id'),isTeacher()?currentUserId():null);
-        $terms=$this->termModel->getActiveTerms();
-        $groupSql="SELECT DISTINCT lc.id,lc.center_name FROM learning_centers lc JOIN enrollments e ON e.learning_center_id=lc.id WHERE e.academic_term_id=? AND NOT EXISTS(SELECT 1 FROM sdl_links sl WHERE sl.entity='student' AND sl.local_id=e.student_id AND sl.source_present=0)";
-        $params=[$filters['term_id']];
-        if(isTeacher()) { $groupSql.=' AND (e.teacher_id=? OR EXISTS(SELECT 1 FROM sdl_enrollment_teachers st WHERE st.enrollment_id=e.id AND st.teacher_id=?))'; $params[]=currentUserId(); $params[]=currentUserId(); }
-        $stmt=$this->pdo->prepare($groupSql.' ORDER BY lc.center_name'); $stmt->execute($params); $centers=$stmt->fetchAll();
+        $centers=(new LearningCenter())->forStudentRoster($filters['term_id'],$filters['teacher_id']);
         $pageTitle='บันทึกเยี่ยมบ้าน'; $currentPage='visits';
         include APP_ROOT.'/app/views/layouts/header.php';
         include APP_ROOT.'/app/views/visits/index.php';
@@ -101,12 +98,6 @@ class VisitController
         }
 
         $questions = AssessmentQuestion::active($this->pdo);
-
-        // Group questions by section
-        $sections = [];
-        foreach ($questions as $q) {
-            $sections[$q['section_name']][] = $q;
-        }
 
         require_once APP_ROOT.'/app/models/StudentSurvey.php';
         $surveySeed=(new StudentSurvey($this->pdo))->find((int)$student['enrollment_id']);
@@ -139,35 +130,23 @@ class VisitController
             redirect(url('visits'));
         }
 
-        $checkinLat = !empty($_POST['checkin_latitude']) ? (float)$_POST['checkin_latitude'] : null;
-        $checkinLng = !empty($_POST['checkin_longitude']) ? (float)$_POST['checkin_longitude'] : null;
-        $distance = !empty($_POST['distance_from_home']) ? (int)$_POST['distance_from_home'] : null;
-        $riskLevel = $_POST['risk_level'] ?? 'low';
-        $summary = trim($_POST['summary'] ?? '');
-        $recommendation = trim($_POST['teacher_recommendation'] ?? '');
-        $followupRequired = !empty($_POST['followup_required']);
-        $nextFollowupDate = !empty($_POST['next_followup_date']) ? $_POST['next_followup_date'] : null;
-
         $photos = new VisitPhotoStorage();
-        Database::beginTransaction();
         try {
-            $validatedAnswers = AssessmentQuestion::validateAnswers($this->pdo, $_POST['answers'] ?? []);
-            $visitId = $this->visitModel->create([
+            $fields = $this->visitFields();
+            $checkin = $this->checkinData($student['latitude'], $student['longitude']);
+            $validatedAnswers = AssessmentQuestion::validateAnswers($this->pdo, $_POST['answers'] ?? [], false);
+            if ($fields['summary'] === '' && !$validatedAnswers) {
+                throw new RuntimeException('กรุณาระบุสิ่งที่พบจากการเยี่ยมบ้าน');
+            }
+            $riskLevel = $fields['risk_level'];
+            $summary = $fields['summary'];
+            $followupRequired = $fields['followup_required'];
+            $nextFollowupDate = $fields['next_followup_date'];
+            Database::beginTransaction();
+            $visitId = $this->visitModel->create($fields + $checkin + [
                 'student_id'             => $studentId,
                 'enrollment_id'          => $student['enrollment_id'] ?? null,
                 'teacher_id'             => currentUserId(),
-                'visit_date'             => $_POST['visit_date'] ?? date('Y-m-d'),
-                'checkin_latitude'       => $checkinLat,
-                'checkin_longitude'      => $checkinLng,
-                'distance_from_home'     => $distance,
-                'visit_type'             => $_POST['visit_type'] ?? 'home_visit',
-                'summary'                => $summary,
-                'problem'                => trim($_POST['problem'] ?? ''),
-                'student_need'           => trim($_POST['student_need'] ?? ''),
-                'teacher_recommendation' => $recommendation,
-                'risk_level'             => $riskLevel,
-                'followup_required'      => $followupRequired ? 1 : 0,
-                'next_followup_date'     => $nextFollowupDate,
                 'status'                 => 'completed'
             ]);
 
@@ -324,13 +303,7 @@ class VisitController
 
         $questions = AssessmentQuestion::active($this->pdo);
 
-        // Group questions by section
-        $sections = [];
-        foreach ($questions as $q) {
-            $sections[$q['section_name']][] = $q;
-        }
-
-        $answersMap = AssessmentQuestion::answersForActive($this->pdo,$visit['answers']);
+        $answersMap = AssessmentQuestion::answersForActive($this->pdo,$visit['answers'],$questions);
 
         // Check if there is an existing followup
         $stmtFu = $this->pdo->prepare("SELECT * FROM followups WHERE home_visit_id = ? ORDER BY id DESC LIMIT 1");
@@ -368,42 +341,31 @@ class VisitController
         }
 
         $studentId = (int)$visit['student_id'];
-        $checkinLat = !empty($_POST['checkin_latitude']) ? (float)$_POST['checkin_latitude'] : null;
-        $checkinLng = !empty($_POST['checkin_longitude']) ? (float)$_POST['checkin_longitude'] : null;
-        $distance = !empty($_POST['distance_from_home']) ? (int)$_POST['distance_from_home'] : null;
-        $riskLevel = $_POST['risk_level'] ?? 'low';
-        $summary = trim($_POST['summary'] ?? '');
-        $recommendation = trim($_POST['teacher_recommendation'] ?? '');
-        $followupRequired = !empty($_POST['followup_required']);
-        $nextFollowupDate = !empty($_POST['next_followup_date']) ? $_POST['next_followup_date'] : null;
-
         $photos = new VisitPhotoStorage();
         $removedPhotos = [];
-        Database::beginTransaction();
         try {
-            $updateData = [
-                'visit_date'             => $_POST['visit_date'] ?? date('Y-m-d'),
-                'visit_type'             => $_POST['visit_type'] ?? 'home_visit',
-                'summary'                => $summary,
-                'problem'                => trim($_POST['problem'] ?? ''),
-                'student_need'           => trim($_POST['student_need'] ?? ''),
-                'teacher_recommendation' => $recommendation,
-                'risk_level'             => $riskLevel,
-                'followup_required'      => $followupRequired ? 1 : 0,
-                'next_followup_date'     => $nextFollowupDate,
-            ];
-
-            if ($checkinLat !== null && $checkinLng !== null) {
-                $updateData['checkin_latitude'] = $checkinLat;
-                $updateData['checkin_longitude'] = $checkinLng;
-                $updateData['distance_from_home'] = $distance;
+            $fields = $this->visitFields($visit);
+            $checkin = $this->checkinData($visit['home_lat'], $visit['home_lng']);
+            if ($checkin && ($visit['checkin_latitude'] === null || $visit['checkin_longitude'] === null
+                || abs($checkin['checkin_latitude'] - (float)$visit['checkin_latitude']) >= 0.000001
+                || abs($checkin['checkin_longitude'] - (float)$visit['checkin_longitude']) >= 0.000001)) {
+                $checkin['checkin_time'] = date('Y-m-d H:i:s');
             }
+            $riskLevel = $fields['risk_level'];
+            $summary = $fields['summary'];
+            $followupRequired = $fields['followup_required'];
+            $nextFollowupDate = $fields['next_followup_date'];
 
-            $this->visitModel->update($id, $updateData);
+            Database::beginTransaction();
+            $lock = $this->pdo->prepare('SELECT status FROM home_visits WHERE id = ? FOR UPDATE');
+            $lock->execute([$id]);
+            $status = $lock->fetchColumn();
+            if (!$status || $status === 'cancelled') throw new RuntimeException('บันทึกนี้ไม่พร้อมแก้ไขแล้ว');
+            $this->visitModel->update($id, $fields + $checkin);
 
             // Only replace active-form answers; preserve retired historical definitions.
             if (array_key_exists('answers', $_POST)) {
-                $answers = AssessmentQuestion::validateAnswers($this->pdo, $_POST['answers']);
+                $answers = AssessmentQuestion::validateAnswers($this->pdo, $_POST['answers'], false);
                 $stmtDel = $this->pdo->prepare("DELETE aa FROM assessment_answers aa JOIN assessment_questions q ON q.id=aa.question_id WHERE aa.visit_id=? AND q.form_id=1 AND q.status='active'");
                 $stmtDel->execute([$id]);
                 $stmtAns = $this->pdo->prepare("INSERT INTO assessment_answers (visit_id,question_id,answer_value) VALUES (?,?,?)");
@@ -483,5 +445,54 @@ class VisitController
             setFlash('danger', 'เกิดข้อผิดพลาดในการบันทึก: ' . $message . ' (ข้อมูลที่กรอกไว้ยังอยู่ กรุณาเลือกรูปแนบใหม่)');
             redirect(url('visits/' . $id . '/edit'));
         }
+    }
+
+    private function visitFields(array $previous = []): array
+    {
+        $fields = [];
+        foreach (['summary', 'problem', 'student_need', 'teacher_recommendation'] as $key) {
+            $text = $_POST[$key] ?? $previous[$key] ?? '';
+            if (!is_string($text) || mb_strlen($text) > 10000) {
+                throw new RuntimeException('รายละเอียดการเยี่ยมบ้านต้องเป็นข้อความไม่เกิน 10,000 ตัวอักษรต่อช่อง');
+            }
+            $fields[$key] = trim($text);
+        }
+        $type = $_POST['visit_type'] ?? $previous['visit_type'] ?? 'home_visit';
+        $risk = $_POST['risk_level'] ?? $previous['risk_level'] ?? 'low';
+        if (!in_array($type, ['home_visit', 'phone', 'line', 'at_center', 'parent_meeting', 'online', 'other'], true)
+            || !in_array($risk, ['low', 'medium', 'high', 'critical'], true)) {
+            throw new RuntimeException('กรุณาเลือกประเภทการติดตามและระดับความเสี่ยงให้ถูกต้อง');
+        }
+        $followup = !empty($_POST['followup_required']);
+        $date = $_POST['visit_date'] ?? date('Y-m-d');
+        $nextDate = $followup ? ($_POST['next_followup_date'] ?? '') : '';
+        foreach ([$date, $nextDate] as $value) {
+            if ($value === '') continue;
+            if (!is_string($value) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $value, $parts)
+                || !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1])) {
+                throw new RuntimeException('กรุณาระบุวันที่เยี่ยมหรือวันที่ติดตามให้ถูกต้อง');
+            }
+        }
+        if ($date === '') throw new RuntimeException('กรุณาระบุวันที่เยี่ยม');
+        return $fields + ['visit_type' => $type, 'risk_level' => $risk, 'visit_date' => $date,
+            'followup_required' => $followup, 'next_followup_date' => $nextDate ?: null];
+    }
+
+    private function checkinData(mixed $homeLat, mixed $homeLng): array
+    {
+        $lat = $_POST['checkin_latitude'] ?? '';
+        $lng = $_POST['checkin_longitude'] ?? '';
+        if ($lat === '' && $lng === '') return [];
+        if (googleMapsUrl($lat, $lng) === null) {
+            throw new RuntimeException('พิกัดเช็คอินไม่ถูกต้อง กรุณาเช็คอินอีกครั้ง');
+        }
+        $distance = null;
+        if (googleMapsUrl($homeLat, $homeLng) !== null) {
+            $a = sin(deg2rad((float)$lat - (float)$homeLat) / 2) ** 2
+                + cos(deg2rad((float)$homeLat)) * cos(deg2rad((float)$lat))
+                * sin(deg2rad((float)$lng - (float)$homeLng) / 2) ** 2;
+            $distance = (int)round(12742000 * asin(sqrt(min(1, $a))));
+        }
+        return ['checkin_latitude' => (float)$lat, 'checkin_longitude' => (float)$lng, 'distance_from_home' => $distance];
     }
 }

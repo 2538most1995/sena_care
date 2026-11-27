@@ -70,6 +70,24 @@ class LearningCenter
         return $stmt->fetchAll();
     }
 
+    public function forStudentRoster(int $termId, ?int $teacherId): array
+    {
+        $sql = "SELECT DISTINCT lc.id, lc.center_name
+                FROM enrollments e
+                JOIN learning_centers lc ON lc.id = e.learning_center_id
+                JOIN students s ON s.id = e.student_id AND s.deleted_at IS NULL
+                WHERE e.academic_term_id = ?
+                  AND NOT EXISTS(SELECT 1 FROM sdl_links sl WHERE sl.entity='student' AND sl.local_id=e.student_id AND sl.source_present=0)";
+        $params = [$termId];
+        if ($teacherId !== null) {
+            $sql .= ' AND (e.teacher_id=? OR EXISTS(SELECT 1 FROM sdl_enrollment_teachers st WHERE st.enrollment_id=e.id AND st.teacher_id=?))';
+            array_push($params, $teacherId, $teacherId);
+        }
+        $stmt = $this->pdo->prepare($sql . ' ORDER BY lc.center_name');
+        $stmt->execute($params);
+        return $stmt->fetchAll();
+    }
+
     public function create(array $data): int
     {
         $stmt = $this->pdo->prepare("INSERT INTO learning_centers (organization_id, center_code, center_name, subdistrict, district, province, phone, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");

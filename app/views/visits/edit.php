@@ -2,11 +2,10 @@
 if (!defined('APP_ROOT')) die();
 $baseUrl = rtrim((require APP_ROOT . '/app/config/config.php')['app_url'], '/');
 $navigationUrl = googleMapsUrl($student['latitude'] ?? null, $student['longitude'] ?? null);
-$homeLat = (float)($student['latitude'] ?? $visit['home_lat'] ?? 14.328400);
-$homeLng = (float)($student['longitude'] ?? $visit['home_lng'] ?? 100.404200);
-$checkinLat = !empty($visit['checkin_latitude']) ? (float)$visit['checkin_latitude'] : null;
-$checkinLng = !empty($visit['checkin_longitude']) ? (float)$visit['checkin_longitude'] : null;
-$distMeters = !empty($visit['distance_from_home']) ? (int)$visit['distance_from_home'] : null;
+$draft = $_SESSION['visit_edit_draft'][$visit['id']] ?? [];
+$checkinLat = $visit['checkin_latitude'] ?? null;
+$checkinLng = $visit['checkin_longitude'] ?? null;
+$distMeters = isset($visit['distance_from_home']) ? (int)$visit['distance_from_home'] : null;
 ?>
 <div class="container-fluid px-3 px-md-4 py-3 visit-record-page">
 
@@ -38,7 +37,10 @@ $distMeters = !empty($visit['distance_from_home']) ? (int)$visit['distance_from_
         </div>
     </div>
 
-    <form method="POST" action="<?= $baseUrl ?>/visits/<?= $visit['id'] ?>/edit" enctype="multipart/form-data" id="visitEditForm">
+    <form method="POST" action="<?= $baseUrl ?>/visits/<?= $visit['id'] ?>/edit" enctype="multipart/form-data" id="visitEditForm" data-visit-form
+          data-home-lat="<?= $navigationUrl !== null ? e($student['latitude']) : '' ?>"
+          data-home-lng="<?= $navigationUrl !== null ? e($student['longitude']) : '' ?>"
+          data-visit-draft="<?= e(json_encode($draft, JSON_INVALID_UTF8_SUBSTITUTE)) ?>">
         <?= csrfField() ?>
 
         <div class="row g-4">
@@ -48,7 +50,7 @@ $distMeters = !empty($visit['distance_from_home']) ? (int)$visit['distance_from_
                 <!-- 1. GPS Check-in Card -->
                 <div class="card border-0 shadow-sm rounded-4 mb-4">
                     <div class="card-header bg-white border-0 pt-4 px-4 pb-0">
-                        <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-geo-alt-fill text-danger me-2"></i>1. เช็คอินพิกัด GPS ณ สถานที่จริง</h5>
+                        <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-geo-alt-fill text-danger me-2"></i>1. พิกัดการลงพื้นที่ (ถ้ามี)</h5>
                     </div>
                     <div class="card-body p-4">
                         <p class="small text-muted mb-3">กดปุ่มเพื่อดึงพิกัดปัจจุบันจากอุปกรณ์ใหม่ หากต้องการอัปเดตตำแหน่งที่เช็คอิน</p>
@@ -59,34 +61,34 @@ $distMeters = !empty($visit['distance_from_home']) ? (int)$visit['distance_from_
 
                         <div class="row g-2 mb-3">
                             <div class="col-6">
-                                <label class="form-label small text-muted">Latitude ที่เช็คอิน</label>
+                                <label class="form-label small text-muted" for="checkinLat">ละติจูดที่เช็คอิน</label>
                                 <input type="number" step="any" name="checkin_latitude" id="checkinLat" class="form-control form-control-sm" readonly value="<?= $checkinLat !== null ? number_format($checkinLat, 6, '.', '') : '' ?>" placeholder="รอเช็คอิน...">
                             </div>
                             <div class="col-6">
-                                <label class="form-label small text-muted">Longitude ที่เช็คอิน</label>
+                                <label class="form-label small text-muted" for="checkinLng">ลองจิจูดที่เช็คอิน</label>
                                 <input type="number" step="any" name="checkin_longitude" id="checkinLng" class="form-control form-control-sm" readonly value="<?= $checkinLng !== null ? number_format($checkinLng, 6, '.', '') : '' ?>" placeholder="รอเช็คอิน...">
                             </div>
                         </div>
 
                         <!-- Distance Result Alert -->
-                        <div id="distanceAlert" class="alert <?= $distMeters !== null ? ($distMeters <= 200 ? 'alert-success fw-bold' : 'alert-warning fw-bold') : 'alert-light border text-muted' ?> rounded-3 p-2 small mb-3 text-center">
+                        <div id="distanceAlert" role="status" class="alert <?= $distMeters !== null ? ($distMeters <= 200 ? 'alert-success fw-bold' : 'alert-warning fw-bold') : 'alert-light border text-muted' ?> rounded-3 p-2 small mb-3 text-center">
                             <?php if ($distMeters !== null): ?>
                                 <i class="bi bi-check-circle-fill me-1"></i> เช็คอินแล้ว: ระยะห่าง <?= number_format($distMeters) ?> เมตร จากพิกัดบ้าน
                             <?php else: ?>
                                 <i class="bi bi-compass me-1"></i> ยังไม่ได้กดเช็คอิน
                             <?php endif; ?>
                         </div>
-                        <input type="hidden" name="distance_from_home" id="inputDistance" value="<?= $distMeters ?? 0 ?>">
+                        <input type="hidden" name="distance_from_home" id="inputDistance" value="<?= $distMeters ?? '' ?>">
 
                         <!-- Mini Map Preview -->
-                        <div class="map-container rounded-3 border" id="checkinMap" style="height: 220px;"></div>
+                        <div class="map-container rounded-3 border d-none" id="checkinMap" style="height: 220px;"></div>
                     </div>
                 </div>
 
                 <!-- 2. Visit Info -->
                 <div class="card border-0 shadow-sm rounded-4 mb-4">
                     <div class="card-header bg-white border-0 pt-4 px-4 pb-0">
-                        <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-calendar-check text-primary me-2"></i>2. ข้อมูลการลงพื้นที่</h5>
+                        <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-calendar-check text-primary me-2"></i>2. วันที่ วิธีติดตาม และหลักฐาน</h5>
                     </div>
                     <div class="card-body p-4">
                         <div class="mb-3">
@@ -148,15 +150,15 @@ $distMeters = !empty($visit['distance_from_home']) ? (int)$visit['distance_from_
                             <label class="form-label small fw-semibold">อัปโหลดภาพถ่ายใหม่ (2 ภาพ)</label>
 
                             <div class="row g-3">
-                                <div class="col-6">
-                                    <label class="form-label small text-muted">ภาพที่ 1: สภาพบ้าน/ที่อยู่อาศัย</label>
+                                <div class="col-12 col-sm-6">
+                                    <label class="form-label small text-muted">ภาพที่ 1: สภาพแวดล้อมที่เกี่ยวข้องกับการเรียน</label>
                                     <input type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" class="form-control form-control-sm photo-input" data-preview="previewEdit1">
-                                    <div id="previewEdit1" class="mt-2"><img src="" alt="Preview 1" class="img-thumbnail d-none" style="max-height:120px;"></div>
+                                    <div id="previewEdit1" class="mt-2"><img src="" alt="ตัวอย่างภาพหลักฐานที่ 1" class="img-thumbnail d-none" style="max-height:120px;"></div>
                                 </div>
-                                <div class="col-6">
-                                    <label class="form-label small text-muted">ภาพที่ 2: ถ่ายร่วมกับผู้เรียน/ผู้ปกครอง</label>
+                                <div class="col-12 col-sm-6">
+                                    <label class="form-label small text-muted">ภาพที่ 2: หลักฐานการพบหรือกิจกรรมที่ผู้เรียนยินยอม</label>
                                     <input type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" class="form-control form-control-sm photo-input" data-preview="previewEdit2">
-                                    <div id="previewEdit2" class="mt-2"><img src="" alt="Preview 2" class="img-thumbnail d-none" style="max-height:120px;"></div>
+                                    <div id="previewEdit2" class="mt-2"><img src="" alt="ตัวอย่างภาพหลักฐานที่ 2" class="img-thumbnail d-none" style="max-height:120px;"></div>
                                 </div>
                             </div>
                             <div class="form-text small text-muted mt-1"><i class="bi bi-info-circle me-1"></i>แนบรูปภาพใหม่เฉพาะภาพที่ต้องการเพิ่มหรือแทนที่ (JPG, PNG, WEBP)</div>
@@ -189,97 +191,16 @@ $distMeters = !empty($visit['distance_from_home']) ? (int)$visit['distance_from_
 
             </div>
 
-            <!-- Right Column: Assessment Form Questions -->
+            <!-- Observations and support agreed during this visit -->
             <div class="col-12 col-lg-7">
                 <div class="card border-0 shadow-sm rounded-4 mb-4">
                     <div class="card-header bg-white border-0 pt-4 px-4 pb-0">
-                        <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-ui-checks text-success me-2"></i>3. แบบประเมินการเยี่ยมบ้านผู้เรียน</h5>
-                        <p class="text-muted small mb-0">กรอกหรือแก้ไขแบบประเมินมาตรฐาน สกร. ตามสภาพความเป็นจริง</p>
+                        <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-ui-checks text-success me-2"></i>3. ผลการเยี่ยมและการช่วยเหลือ</h5>
+                        <p class="text-muted small mb-0">บันทึกสิ่งที่ตรวจพบ การช่วยเหลือที่ได้ตกลง และแผนติดตามของครู</p>
                     </div>
 
                     <div class="card-body p-4">
-                        <?php foreach ($sections as $sectionName => $qList): ?>
-                            <div class="mb-4 p-3 bg-light rounded-4">
-                                <h6 class="fw-bold text-primary mb-3"><i class="bi bi-tag-fill me-2"></i>หมวด: <?= e($sectionName) ?></h6>
-
-                                <?php foreach ($qList as $q): ?>
-                                    <?php $existingVal = $answersMap[$q['id']] ?? null; ?>
-                                    <div class="mb-3">
-                                        <label class="form-label small fw-semibold text-dark">
-                                            <?= e($q['question_text']) ?>
-                                            <?php if ($q['required']): ?><span class="text-danger">*</span><?php endif; ?>
-                                        </label>
-
-                                        <?php if ($q['question_type'] === 'radio'): ?>
-                                            <?php $opts = json_decode($q['options_json'] ?? '[]', true) ?: []; ?>
-                                            <div class="d-flex flex-wrap gap-3">
-                                                <?php foreach ($opts as $optIdx => $opt): ?>
-                                                    <?php
-                                                        $isChecked = ($existingVal !== null) ? ($existingVal === $opt) : ($optIdx === 0);
-                                                    ?>
-                                                    <div class="form-check">
-                                                        <input class="form-check-input" type="radio" name="answers[<?= $q['id'] ?>]" id="q_<?= $q['id'] ?>_<?= $optIdx ?>" value="<?= e($opt) ?>" <?= $isChecked ? 'checked' : '' ?>>
-                                                        <label class="form-check-label small" for="q_<?= $q['id'] ?>_<?= $optIdx ?>"><?= e($opt) ?></label>
-                                                    </div>
-                                                <?php endforeach; ?>
-                                            </div>
-
-                                        <?php elseif ($q['question_type'] === 'yes_no'): ?>
-                                            <?php
-                                                $isYes = ($existingVal !== null) ? ($existingVal === 'ใช่') : true;
-                                            ?>
-                                            <div class="d-flex gap-4">
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="radio" name="answers[<?= $q['id'] ?>]" id="q_<?= $q['id'] ?>_yes" value="ใช่" <?= $isYes ? 'checked' : '' ?>>
-                                                    <label class="form-check-label small" for="q_<?= $q['id'] ?>_yes">ใช่ / มี</label>
-                                                </div>
-                                                <div class="form-check">
-                                                    <input class="form-check-input" type="radio" name="answers[<?= $q['id'] ?>]" id="q_<?= $q['id'] ?>_no" value="ไม่ใช่" <?= !$isYes ? 'checked' : '' ?>>
-                                                    <label class="form-check-label small" for="q_<?= $q['id'] ?>_no">ไม่ใช่ / ไม่มี</label>
-                                                </div>
-                                            </div>
-
-                                        <?php elseif ($q['question_type'] === 'number'): ?>
-                                            <input type="number" name="answers[<?= $q['id'] ?>]" class="form-control form-control-sm" style="max-width: 150px;" value="<?= e($existingVal ?? '4') ?>">
-
-                                        <?php elseif ($q['question_type'] === 'textarea'): ?>
-                                            <textarea name="answers[<?= $q['id'] ?>]" class="form-control form-control-sm" rows="2" placeholder="ระบุรายละเอียด (ถ้ามี)"><?= e($existingVal ?? '') ?></textarea>
-
-                                        <?php elseif ($q['question_type'] === 'checkbox'): ?>
-                                            <?php
-                                                $opts = json_decode($q['options_json'] ?? '[]', true) ?: [];
-                                                $existingArr = is_string($existingVal) ? (json_decode($existingVal, true) ?: [$existingVal]) : [];
-                                            ?>
-                                            <div class="row g-2">
-                                                <?php foreach ($opts as $optIdx => $opt): ?>
-                                                    <?php $isChecked = in_array($opt, $existingArr, true); ?>
-                                                    <div class="col-6 col-md-4">
-                                                        <div class="form-check">
-                                                            <input class="form-check-input" type="checkbox" name="answers[<?= $q['id'] ?>][]" id="q_<?= $q['id'] ?>_c<?= $optIdx ?>" value="<?= e($opt) ?>" <?= $isChecked ? 'checked' : '' ?>>
-                                                            <label class="form-check-label small" for="q_<?= $q['id'] ?>_c<?= $optIdx ?>"><?= e($opt) ?></label>
-                                                        </div>
-                                                    </div>
-                                                <?php endforeach; ?>
-                                            </div>
-
-                                        <?php else: ?>
-                                            <input type="text" name="answers[<?= $q['id'] ?>]" class="form-control form-control-sm" value="<?= e($existingVal ?? '') ?>">
-                                        <?php endif; ?>
-                                    </div>
-                                <?php endforeach; ?>
-                            </div>
-                        <?php endforeach; ?>
-
-                        <!-- Summary & Recommendation -->
-                        <div class="mb-3">
-                            <label class="form-label small fw-semibold">สรุปผลการเยี่ยมบ้านโดยรวม</label>
-                            <textarea name="summary" class="form-control" rows="3" placeholder="สรุปบรรยากาศการเยี่ยมบ้าน สภาพความเป็นอยู่ ปัญหา และข้อเท็จจริงที่พบ..."><?= e($visit['summary'] ?? '') ?></textarea>
-                        </div>
-
-                        <div class="mb-4">
-                            <label class="form-label small fw-semibold">ข้อเสนอแนะและแนวทางช่วยเหลือของครู</label>
-                            <textarea name="teacher_recommendation" class="form-control" rows="3" placeholder="แนวทางการจัดการเรียนรู้ การส่งเสริม หรือการประสานหน่วยงานช่วยเหลือ..."><?= e($visit['teacher_recommendation'] ?? '') ?></textarea>
-                        </div>
+                        <?php include __DIR__ . '/_observations.php'; ?>
 
                         <div class="d-flex justify-content-end gap-2">
                             <a href="<?= $baseUrl ?>/visits/<?= $visit['id'] ?>" class="btn btn-outline-secondary px-4">ยกเลิก</a>
@@ -294,133 +215,3 @@ $distMeters = !empty($visit['distance_from_home']) ? (int)$visit['distance_from_
         </div>
     </form>
 </div>
-
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    const homeLat = <?= $homeLat ?>;
-    const homeLng = <?= $homeLng ?>;
-    const initCheckinLat = <?= $checkinLat !== null ? $checkinLat : 'null' ?>;
-    const initCheckinLng = <?= $checkinLng !== null ? $checkinLng : 'null' ?>;
-
-    const map = L.map('checkinMap', { scrollWheelZoom: false }).setView([homeLat, homeLng], 14);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors'
-    }).addTo(map);
-
-    const homeIcon = L.divIcon({
-        className: 'home-pin',
-        html: `<div style="background:var(--primary-color);width:24px;height:24px;border-radius:50%;border:2px solid white;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,0.3);"><i class="bi bi-house-door-fill" style="color:var(--on-primary);font-size:12px;"></i></div>`,
-        iconSize: [24, 24],
-        iconAnchor: [12, 12]
-    });
-
-    L.marker([homeLat, homeLng], { icon: homeIcon }).bindPopup('<strong>บ้านผู้เรียน</strong>').addTo(map);
-
-    let checkinMarker = null;
-
-    if (initCheckinLat && initCheckinLng) {
-        checkinMarker = L.circleMarker([initCheckinLat, initCheckinLng], {
-            radius: 8,
-            fillColor: getComputedStyle(document.documentElement).getPropertyValue('--risk-critical').trim(),
-            color: '#ffffff',
-            weight: 3,
-            fillOpacity: 1
-        }).bindPopup('<strong>ตำแหน่งเช็คอินปัจจุบัน</strong>').addTo(map);
-        map.fitBounds([[homeLat, homeLng], [initCheckinLat, initCheckinLng]], { padding: [30, 30], maxZoom: 15 });
-    }
-
-    // Checkin button handler
-    document.getElementById('btnCheckin').addEventListener('click', async function() {
-        const btn = this;
-        btn.disabled = true;
-        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> กำลังดึงพิกัด GPS...';
-
-        try {
-            const pos = await getCurrentPosition();
-            const lat = pos.latitude;
-            const lng = pos.longitude;
-
-            document.getElementById('checkinLat').value = lat.toFixed(6);
-            document.getElementById('checkinLng').value = lng.toFixed(6);
-
-            // Calculate distance
-            const distMeters = calculateDistance(homeLat, homeLng, lat, lng);
-            document.getElementById('inputDistance').value = distMeters;
-
-            const alertEl = document.getElementById('distanceAlert');
-            if (distMeters <= 200) {
-                alertEl.className = 'alert alert-success border rounded-3 p-2 small mb-3 text-center fw-bold';
-                alertEl.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i> เช็คอินใหม่สำเร็จ: ระยะห่าง ${distMeters} เมตร (อยู่ในพื้นที่บ้าน)`;
-            } else {
-                alertEl.className = 'alert alert-warning border rounded-3 p-2 small mb-3 text-center fw-bold';
-                alertEl.innerHTML = `<i class="bi bi-exclamation-triangle-fill me-1"></i> เช็คอินใหม่สำเร็จ: ระยะห่าง ${distMeters.toLocaleString()} เมตร จากพิกัดบ้าน`;
-            }
-
-            // Plot checkin marker on map
-            if (checkinMarker) {
-                checkinMarker.setLatLng([lat, lng]);
-            } else {
-                checkinMarker = L.circleMarker([lat, lng], {
-                    radius: 8,
-                    fillColor: getComputedStyle(document.documentElement).getPropertyValue('--risk-critical').trim(),
-                    color: '#ffffff',
-                    weight: 3,
-                    fillOpacity: 1
-                }).bindPopup('<strong>ตำแหน่งเช็คอินของคุณ</strong>').addTo(map);
-            }
-
-            map.fitBounds([[homeLat, homeLng], [lat, lng]], { padding: [30, 30], maxZoom: 15 });
-            showToast('success', 'เช็คอินพิกัดใหม่เรียบร้อย');
-        } catch (err) {
-            showToast('danger', err.message);
-        } finally {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="bi bi-pin-map-fill me-2 fs-5"></i> กดเช็คอินตำแหน่งปัจจุบันใหม่';
-        }
-    });
-
-    // Followup toggle
-    document.getElementById('checkFollowup')?.addEventListener('change', function() {
-        document.getElementById('followupBox').style.display = this.checked ? 'block' : 'none';
-    });
-
-    // Photo preview
-    document.querySelectorAll('.photo-input').forEach(function(input) {
-        input.addEventListener('change', function() {
-            const previewId = this.dataset.preview;
-            const previewDiv = document.getElementById(previewId);
-            const img = previewDiv.querySelector('img');
-            if (this.files && this.files[0]) {
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    img.src = e.target.result;
-                    img.classList.remove('d-none');
-                };
-                reader.readAsDataURL(this.files[0]);
-            } else {
-                img.src = '';
-                img.classList.add('d-none');
-            }
-        });
-    });
-});
-</script>
-
-<?php $draft = $_SESSION['visit_edit_draft'][$visit['id']] ?? null; ?>
-<?php if ($draft): ?>
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    const draft = <?= json_encode($draft,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;
-    const form = document.getElementById('visitEditForm');
-    for (const field of form.elements) {
-        if (!field.name || field.type === 'file' || field.name === '_csrf_token') continue;
-        const match = field.name.match(/^answers\[(\d+)\](\[\])?$/);
-        const value = match ? (draft.answers || {})[match[1]] : draft[field.name];
-        if (value === undefined) continue;
-        if (field.type === 'radio' || field.type === 'checkbox') field.checked = Array.isArray(value) ? value.includes(field.value) : String(value) === field.value;
-        else field.value = value;
-    }
-    document.getElementById('followupBox').style.display = document.getElementById('checkFollowup').checked ? 'block' : 'none';
-});
-</script>
-<?php endif; ?>

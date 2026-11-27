@@ -53,7 +53,9 @@ class HomeVisit
                     u.firstname AS teacher_firstname, u.lastname AS teacher_lastname
              FROM home_visits hv
              JOIN students s ON hv.student_id = s.id
-             LEFT JOIN student_addresses sa ON s.id = sa.student_id AND sa.address_type = 'home'
+             LEFT JOIN student_addresses sa ON sa.id = (
+                 SELECT MAX(a.id) FROM student_addresses a WHERE a.student_id = s.id AND a.address_type = 'home'
+             )
              LEFT JOIN enrollments e ON hv.enrollment_id = e.id
              LEFT JOIN learning_centers lc ON e.learning_center_id = lc.id
              JOIN users u ON hv.teacher_id = u.id
@@ -116,9 +118,10 @@ class HomeVisit
             $params[] = $filters['status'];
         }
 
-        if (!empty($filters['search'])) {
-            $search = '%' . trim($filters['search']) . '%';
-            $where[] = '(s.firstname LIKE ? OR s.lastname LIKE ? OR s.student_code LIKE ?)';
+        $words = preg_split('/\s+/u', mb_substr((string)($filters['search'] ?? ''), 0, 100), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        foreach ($words as $word) {
+            $search = '%' . strtr($word, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+            $where[] = "(s.firstname LIKE ? ESCAPE '!' OR s.lastname LIKE ? ESCAPE '!' OR s.student_code LIKE ? ESCAPE '!')";
             $params = array_merge($params, [$search, $search, $search]);
         }
 
@@ -133,6 +136,8 @@ class HomeVisit
         $countStmt->execute($params);
         $total = (int)$countStmt->fetchColumn();
 
+        $totalPages = max(1, (int)ceil($total / $perPage));
+        $page = min($page, $totalPages);
         $offset = ($page - 1) * $perPage;
         $teacherName=TeacherAssignment::nameSql();
         $dataStmt = $this->pdo->prepare(
@@ -141,7 +146,9 @@ class HomeVisit
                     u.firstname AS teacher_firstname, u.lastname AS teacher_lastname
              FROM home_visits hv
              JOIN students s ON hv.student_id = s.id
-             LEFT JOIN student_addresses sa ON s.id = sa.student_id AND sa.address_type = 'home'
+             LEFT JOIN student_addresses sa ON sa.id = (
+                 SELECT MAX(a.id) FROM student_addresses a WHERE a.student_id = s.id AND a.address_type = 'home'
+             )
              LEFT JOIN enrollments e ON hv.enrollment_id = e.id
              LEFT JOIN learning_centers lc ON e.learning_center_id = lc.id
              JOIN users u ON hv.teacher_id = u.id
@@ -158,7 +165,7 @@ class HomeVisit
             'total'       => $total,
             'page'        => $page,
             'per_page'    => $perPage,
-            'total_pages' => (int)ceil($total / $perPage),
+            'total_pages' => $totalPages,
         ];
     }
 
@@ -166,7 +173,7 @@ class HomeVisit
     {
         $stmt = $this->pdo->prepare(
             "INSERT INTO home_visits (student_id, enrollment_id, teacher_id, visit_plan_id, visit_date, checkin_time, checkin_latitude, checkin_longitude, distance_from_home, visit_type, purpose, summary, problem, student_need, teacher_recommendation, risk_level, followup_required, next_followup_date, status)
-             VALUES (?, ?, ?, ?, ?, NOW(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         );
         $stmt->execute([
             $data['student_id'],
@@ -174,9 +181,10 @@ class HomeVisit
             $data['teacher_id'],
             $data['visit_plan_id'] ?? null,
             $data['visit_date'] ?? date('Y-m-d'),
-            !empty($data['checkin_latitude']) ? (float)$data['checkin_latitude'] : null,
-            !empty($data['checkin_longitude']) ? (float)$data['checkin_longitude'] : null,
-            !empty($data['distance_from_home']) ? (int)$data['distance_from_home'] : null,
+            isset($data['checkin_latitude'], $data['checkin_longitude']) ? date('Y-m-d H:i:s') : null,
+            $data['checkin_latitude'] ?? null,
+            $data['checkin_longitude'] ?? null,
+            $data['distance_from_home'] ?? null,
             $data['visit_type'] ?? 'home_visit',
             $data['purpose'] ?? 'เยี่ยมบ้านเพื่อติดตามการเรียนและความเป็นอยู่',
             $data['summary'] ?? null,
@@ -212,17 +220,11 @@ class HomeVisit
             $data['next_followup_date'] ?? null
         ];
 
-        if (array_key_exists('checkin_latitude', $data) && $data['checkin_latitude'] !== null && $data['checkin_latitude'] !== '') {
-            $fields[] = 'checkin_latitude = ?';
-            $params[] = (float)$data['checkin_latitude'];
-        }
-        if (array_key_exists('checkin_longitude', $data) && $data['checkin_longitude'] !== null && $data['checkin_longitude'] !== '') {
-            $fields[] = 'checkin_longitude = ?';
-            $params[] = (float)$data['checkin_longitude'];
-        }
-        if (array_key_exists('distance_from_home', $data) && $data['distance_from_home'] !== null && $data['distance_from_home'] !== '') {
-            $fields[] = 'distance_from_home = ?';
-            $params[] = (int)$data['distance_from_home'];
+        foreach (['problem', 'student_need', 'checkin_time', 'checkin_latitude', 'checkin_longitude', 'distance_from_home'] as $field) {
+            if (array_key_exists($field, $data)) {
+                $fields[] = $field . ' = ?';
+                $params[] = $data[$field];
+            }
         }
 
         $params[] = $id;

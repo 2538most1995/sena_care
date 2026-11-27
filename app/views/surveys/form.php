@@ -5,7 +5,7 @@
 <h5><?= e($student['prefix'].$student['firstname'].' '.$student['lastname']) ?></h5>
 <p class="mb-1">รหัสนักศึกษา <?= e($student['student_code']) ?> · ภาคเรียน <?= e($student['term_name']) ?></p><p><?= e($student['center_name']??'-') ?> · ครู <?= e(($student['teacher_firstname']??'').' '.($student['teacher_lastname']??'')) ?></p>
 <a href="<?= e(url('students/'.$student['id'])) ?>">ดูข้อมูลผู้เรียน ที่อยู่ และการเยี่ยมบ้าน</a>
-<p class="small text-muted mb-0 mt-2">ชื่อ รหัส กลุ่มเรียน และครูอ้างอิงจากข้อมูล API · บันทึกได้หลายครั้ง และแสดงเฉพาะประวัติที่ยังไม่ยกเลิก</p>
+<p class="small text-muted mb-0 mt-2">สอบถามเวลาเรียนที่สะดวก ความพร้อม และสิ่งที่ผู้เรียนต้องการให้ครูช่วยในภาคเรียนนี้</p>
 </div></div>
 
 <?php if ($readOnly && !isExecutive()): ?>
@@ -49,12 +49,14 @@
 <?php endif; ?>
 
 <?php if ($survey): ?><div class="alert alert-success">สำรวจล่าสุดครั้งที่ <?= (int)$survey['revision'] ?> · ผู้บันทึก <?= e(($survey['firstname'] ?? '').' '.($survey['lastname'] ?? '')) ?> · <?= e(thaiDateTime($survey['surveyed_at'])) ?></div><?php endif; ?>
-<?php if ($fromVisit): ?><div class="alert alert-info">แสดงคำตอบเดิมจากการเยี่ยมบ้านล่าสุดเพื่อไม่ต้องกรอกใหม่ กรุณาตรวจสอบและบันทึกยืนยันแบบสำรวจ</div><?php endif; ?>
+<?php if (!$readOnly): ?>
 <form method="post" action="<?= e(url('surveys/'.$student['id'].'?term_id='.$termId)) ?>" class="card border-0 shadow-sm"><div class="card-body p-3 p-md-4">
-<?= csrfField() ?><input type="hidden" name="term_id" value="<?= $termId ?>"><input type="hidden" name="revision" value="<?= (int)($survey['revision']??0) ?>">
-<fieldset <?= $readOnly?'disabled':'' ?>>
+<?= csrfField() ?><input type="hidden" name="term_id" value="<?= $termId ?>"><input type="hidden" name="revision" value="<?= $surveyRevision ?>">
 <?php include APP_ROOT.'/app/views/assessments/fields.php'; ?>
-<label class="form-label" for="surveyNote">บันทึกเพิ่มเติมของการสำรวจ (ถ้ามี)</label><textarea class="form-control mb-4" id="surveyNote" name="note" maxlength="10000" rows="3"><?= e($draft['note']??$survey['note']??'') ?></textarea>
-<?php if (!$readOnly): ?><button type="submit" class="btn btn-primary w-100 py-2"><i class="bi bi-check2-circle me-1"></i>บันทึกการสำรวจครั้งใหม่</button><?php endif; ?>
-</fieldset></div></form>
+<label class="form-label" for="surveyNote">บันทึกเพิ่มเติมของการสำรวจ (ถ้ามี)</label><textarea class="form-control mb-4" id="surveyNote" name="note" maxlength="10000" rows="3"><?= e(is_string($draft['note'] ?? null) ? $draft['note'] : ($survey['note'] ?? '')) ?></textarea>
+<button type="submit" class="btn btn-primary w-100 py-2"><i class="bi bi-check2-circle me-1"></i>บันทึกการสำรวจครั้งใหม่</button>
+</div></form>
+<?php elseif (!$surveyHistory): ?>
+<p class="text-muted">ยังไม่มีประวัติการสำรวจในภาคเรียนนี้</p>
+<?php endif; ?>
 </div></div>

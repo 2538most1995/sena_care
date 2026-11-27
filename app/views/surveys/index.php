@@ -1,6 +1,6 @@
 <?php if (!defined('APP_ROOT')) die(); ?>
 <div class="container-fluid px-3 px-md-4 py-3">
-<h4 class="fw-bold">สำรวจผู้เรียนรายบุคคล</h4><p class="text-muted">ใช้รายชื่อจาก SDL_school API · บันทึกได้หลายครั้ง · ดูย้อนหลังเฉพาะรายการที่ยังไม่ยกเลิก</p>
+<h4 class="fw-bold">สำรวจผู้เรียนรายบุคคล</h4><p class="text-muted">สอบถามความพร้อม เวลาเรียน และสิ่งที่ผู้เรียนต้องการให้ครูช่วยในภาคเรียนนี้</p>
 <form method="get" action="<?= e(url('surveys')) ?>" class="card card-body border-0 shadow-sm mb-4"><div class="filter-grid">
 <div class="col-12 col-md-5"><label class="form-label" for="surveySearch">ค้นหาชื่อหรือรหัสนักศึกษา</label><input class="form-control" id="surveySearch" name="search" value="<?= e($filters['search']) ?>"></div>
 <div class="col-6 col-md-3"><label class="form-label" for="surveyTerm">ภาคเรียน</label><select class="form-select" id="surveyTerm" name="term_id"><?php foreach($terms as $term): ?><option value="<?= $term['id'] ?>" <?= $termId===(int)$term['id']?'selected':'' ?>><?= e($term['term_name']) ?></option><?php endforeach; ?></select></div>
@@ -16,7 +16,7 @@
         <strong><?= e($row['prefix'].$row['firstname'].' '.$row['lastname']) ?></strong>
         <br><small class="text-muted"><?= e($row['student_code']) ?> · <?= e(educationLevelName($row['education_level'])) ?></small>
     </td>
-    <td><?= e($row['center_name']??'-') ?><br><small class="text-muted"><?= e(($row['teacher_firstname']??'').' '.($row['teacher_lastname']??'')) ?></small></td>
+    <td><?= e($row['center_name']??'-') ?><br><small class="text-muted"><?= e($row['group_teacher_name'] ?: 'ยังไม่ระบุครูประจำกลุ่ม') ?></small></td>
     <td>
         <?php if ($count): ?>
             <span class="badge bg-success">สำรวจแล้ว <?= $count ?> ครั้ง</span>
@@ -31,7 +31,7 @@
                 <a class="btn btn-sm btn-outline-secondary btn-icon" href="<?= e(url('surveys/view/'.$latestId)) ?>" title="ดูแบบสำรวจล่าสุด" data-bs-toggle="tooltip" data-bs-placement="top"><i class="bi bi-eye"></i></a>
             <?php endif; ?>
             <?php if (canCreateSurveyForCenter((int)($row['learning_center_id'] ?? 0))): ?>
-                <a class="btn btn-sm <?= $count?'btn-outline-primary':'btn-primary' ?> btn-icon" href="<?= e(url('surveys/'.$row['id'].'?term_id='.$termId)) ?>" title="<?= $count?'สำรวจเพิ่มอีกครั้ง':'เริ่มสำรวจรายบุคคล' ?>" data-bs-toggle="tooltip" data-bs-placement="top"><i class="bi <?= $count?'bi-plus-lg':'bi-clipboard2-check' ?>"></i></a>
+                <a class="btn btn-sm <?= $count?'btn-outline-primary':'btn-primary' ?> btn-icon" href="<?= e(url('surveys/'.$row['id'].'?term_id='.$termId)) ?>" title="<?= $count?'สำรวจเพิ่มอีกครั้ง':'เริ่มสำรวจรายบุคคล' ?>" aria-label="<?= $count?'สำรวจเพิ่มอีกครั้ง':'เริ่มสำรวจรายบุคคล' ?>" data-bs-toggle="tooltip" data-bs-placement="top"><i class="bi <?= $count?'bi-plus-lg':'bi-clipboard2-check' ?>"></i></a>
             <?php elseif (isTeacher()): ?>
                 <button type="button" class="btn btn-sm btn-outline-secondary btn-icon" disabled title="ปิดรับการสำรวจสำหรับศกร.นี้" data-bs-toggle="tooltip" data-bs-placement="top"><i class="bi bi-lock"></i></button>
             <?php endif; ?>
@@ -46,5 +46,5 @@
 </tr>
 <?php endforeach; ?>
 <?php if (!$roster['data']): ?><tr><td colspan="4" class="text-center py-4">ไม่พบผู้เรียนตามเงื่อนไข</td></tr><?php endif; ?>
-</tbody></table></div></div><div class="mt-3"><?= paginationHtml($page,$roster['total_pages'],url('surveys'),$filters) ?></div>
+</tbody></table></div></div><div class="mt-3"><?= paginationHtml($roster['page'],$roster['total_pages'],url('surveys'),$filters) ?></div>
 </div>

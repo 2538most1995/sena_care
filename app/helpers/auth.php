@@ -97,23 +97,29 @@ function centerActivityState(?int $centerId, string $type): array
     $closed = ['enabled' => false, 'open_at' => null, 'close_at' => null, 'open' => false];
     if (!$centerId) return $closed;
 
-    $stmt = Database::getConnection()->prepare(
-        "SELECT {$col}_enabled AS enabled, {$col}_open_at AS open_at, {$col}_close_at AS close_at
-         FROM learning_centers WHERE id = ?"
-    );
-    $stmt->execute([$centerId]);
-    $row = $stmt->fetch();
+    static $windows = [];
+    if (!array_key_exists($centerId, $windows)) {
+        $stmt = Database::getConnection()->prepare(
+            'SELECT visit_enabled, visit_open_at, visit_close_at, survey_enabled, survey_open_at, survey_close_at
+             FROM learning_centers WHERE id = ?'
+        );
+        $stmt->execute([$centerId]);
+        $windows[$centerId] = $stmt->fetch();
+    }
+    $row = $windows[$centerId];
     if (!$row) return $closed;
 
-    $open = (bool)$row['enabled'];
+    $open = $enabled = (bool)$row[$col . '_enabled'];
+    $openAt = $row[$col . '_open_at'];
+    $closeAt = $row[$col . '_close_at'];
     $now = time();
-    if ($open && !empty($row['open_at']) && strtotime($row['open_at']) > $now) $open = false;
-    if ($open && !empty($row['close_at']) && strtotime($row['close_at']) < $now) $open = false;
+    if ($open && $openAt && strtotime($openAt) > $now) $open = false;
+    if ($open && $closeAt && strtotime($closeAt) < $now) $open = false;
 
     return [
-        'enabled'  => (bool)$row['enabled'],
-        'open_at'  => $row['open_at'],
-        'close_at' => $row['close_at'],
+        'enabled'  => $enabled,
+        'open_at'  => $openAt,
+        'close_at' => $closeAt,
         'open'     => $open,
     ];
 }

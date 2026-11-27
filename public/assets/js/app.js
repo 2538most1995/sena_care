@@ -17,6 +17,7 @@ document.addEventListener('DOMContentLoaded', function () {
     initBackLinks();
     initStudentPhones();
     initVisitRoundSelection();
+    initVisitForm();
     document.getElementById('termFilter')?.addEventListener('change', async function () {
         const body = new URLSearchParams({term_id:this.value});
         try {
@@ -27,6 +28,134 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
 });
+
+function initVisitForm() {
+    const form = document.querySelector('[data-visit-form]');
+    if (!form) return;
+    const draft = JSON.parse(form.dataset.visitDraft);
+    const lat = form.elements.namedItem('checkin_latitude');
+    const lng = form.elements.namedItem('checkin_longitude');
+    const distance = form.elements.namedItem('distance_from_home');
+    const followup = form.elements.namedItem('followup_required');
+    const followupBox = form.querySelector('#followupBox');
+    const checkin = form.querySelector('#btnCheckin');
+    const status = form.querySelector('#distanceAlert');
+    const mapBox = form.querySelector('#checkinMap');
+    const home = form.dataset.homeLat !== '' && form.dataset.homeLng !== ''
+        ? [Number(form.dataset.homeLat), Number(form.dataset.homeLng)] : null;
+
+    for (const field of form.elements) {
+        if (!field.name || field.type === 'file' || field.name === '_csrf_token') continue;
+        const answer = /^answers\[(\d+)\](?:\[\])?$/.exec(field.name);
+        const value = answer ? draft.answers?.[answer[1]] : draft[field.name];
+        if (value === undefined) continue;
+        if (field.type === 'radio' || field.type === 'checkbox') {
+            field.checked = Array.isArray(value) ? value.includes(field.value) : String(value) === field.value;
+        } else {
+            field.value = value;
+        }
+    }
+    if (Object.keys(draft).length && !draft.followup_required) followup.checked = false;
+    function toggleFollowup() {
+        followupBox.style.display = followup.checked ? '' : 'none';
+    }
+    toggleFollowup();
+    followup.addEventListener('change', toggleFollowup);
+
+    let map;
+    let marker;
+    let observer;
+    function selectedPoint() {
+        return lat.value !== '' && lng.value !== '' ? [Number(lat.value), Number(lng.value)] : null;
+    }
+    function renderMap() {
+        const point = selectedPoint();
+        if (typeof L === 'undefined' || (!home && !point)) return;
+        mapBox.classList.remove('d-none');
+        if (!map) {
+            map = L.map(mapBox, { scrollWheelZoom: false }).setView(home || point, 14);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap contributors'
+            }).addTo(map);
+            if (home) L.marker(home).bindPopup('บ้านผู้เรียน').addTo(map);
+        }
+        if (!point) return;
+        if (marker) marker.setLatLng(point);
+        else marker = L.circleMarker(point, { radius: 8, fillOpacity: 1 }).bindPopup('ตำแหน่งเช็คอิน').addTo(map);
+        if (home) map.fitBounds([home, point], { padding: [24, 24], maxZoom: 15 });
+        else map.setView(point, 15);
+    }
+
+    function showPoint(point) {
+        if (!point) return;
+        const meters = home ? calculateDistance(...home, ...point) : null;
+        distance.value = meters ?? '';
+        status.classList.remove('alert-light', 'alert-success', 'alert-warning', 'text-muted');
+        status.classList.add(meters !== null && meters > 200 ? 'alert-warning' : 'alert-success');
+        status.textContent = meters === null
+            ? 'บันทึกพิกัดเช็คอินแล้ว ยังไม่มีพิกัดบ้านสำหรับคำนวณระยะห่าง'
+            : `บันทึกพิกัดเช็คอินแล้ว ห่างจากพิกัดบ้าน ${meters.toLocaleString('th-TH')} เมตร`;
+    }
+    showPoint(selectedPoint());
+    if (typeof L !== 'undefined' && (home || selectedPoint())) {
+        mapBox.classList.remove('d-none');
+        if ('IntersectionObserver' in window) {
+            observer = new IntersectionObserver(entries => {
+                if (!entries.some(entry => entry.isIntersecting)) return;
+                observer.disconnect();
+                renderMap();
+            });
+            observer.observe(mapBox);
+        } else {
+            renderMap();
+        }
+    }
+    checkin.addEventListener('click', async () => {
+        checkin.disabled = true;
+        const label = checkin.innerHTML;
+        checkin.textContent = 'กำลังดึงพิกัด GPS…';
+        try {
+            const point = await getCurrentPosition();
+            lat.value = point.latitude.toFixed(6);
+            lng.value = point.longitude.toFixed(6);
+            showPoint(selectedPoint());
+            observer?.disconnect();
+            renderMap();
+        } catch (error) {
+            showToast('danger', error.message);
+        } finally {
+            checkin.disabled = false;
+            checkin.innerHTML = label;
+        }
+    });
+
+    for (const input of form.querySelectorAll('.photo-input')) {
+        const preview = form.querySelector('#' + input.dataset.preview + ' img');
+        let objectUrl;
+        input.addEventListener('change', () => {
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+            objectUrl = input.files[0] ? URL.createObjectURL(input.files[0]) : null;
+            if (objectUrl) preview.src = objectUrl;
+            else preview.removeAttribute('src');
+            preview.classList.toggle('d-none', !objectUrl);
+        });
+    }
+
+    const submit = form.querySelector('button[type="submit"]');
+    const submitLabel = submit.innerHTML;
+    form.addEventListener('submit', event => {
+        if (submit.disabled) {
+            event.preventDefault();
+            return;
+        }
+        submit.disabled = true;
+        submit.textContent = 'กำลังบันทึก…';
+    });
+    window.addEventListener('pageshow', () => {
+        submit.disabled = false;
+        submit.innerHTML = submitLabel;
+    });
+}
 
 /** Keep every row action on the selected round, including restored back navigation. */
 function initVisitRoundSelection() {
@@ -920,8 +1049,10 @@ function getCurrentPosition() {
             return;
         }
 
+        const deadline = setTimeout(() => reject(new Error('รอนานเกินไป กรุณาลองเช็คอินใหม่')), 12000);
         navigator.geolocation.getCurrentPosition(
             (pos) => {
+                clearTimeout(deadline);
                 resolve({
                     latitude: pos.coords.latitude,
                     longitude: pos.coords.longitude,
@@ -929,6 +1060,7 @@ function getCurrentPosition() {
                 });
             },
             (err) => {
+                clearTimeout(deadline);
                 let msg = 'ไม่สามารถดึงตำแหน่งพิกัด GPS ได้';
                 if (err.code === err.PERMISSION_DENIED) {
                     msg = 'กรุณาอนุญาตให้เข้าถึงตำแหน่งที่ตั้งในเบราว์เซอร์';

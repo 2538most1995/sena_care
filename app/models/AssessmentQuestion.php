@@ -22,19 +22,24 @@ class AssessmentQuestion
         return $stmt->fetchAll();
     }
 
-    public static function validateAnswers(PDO $pdo, mixed $submitted): array
+    public static function validateAnswers(PDO $pdo, mixed $submitted, bool $requireAnswers = true): array
+    {
+        return self::validateDefinitions(self::active($pdo), $submitted, $requireAnswers);
+    }
+
+    public static function validateDefinitions(array $definitions, mixed $submitted, bool $requireAnswers = true): array
     {
         if (!is_array($submitted)) throw new RuntimeException('ข้อมูลแบบประเมินไม่ถูกต้อง');
-        $questions = array_column(self::active($pdo), null, 'id');
+        $questions = array_column($definitions, null, 'id');
         foreach ($submitted as $id => $_) {
-            if (!ctype_digit((string)$id) || !isset($questions[(int)$id])) throw new RuntimeException('แบบประเมินมีการปรับปรุง กรุณารีเฟรชหน้าแล้วกรอกใหม่');
+            if (!isset($questions[$id])) throw new RuntimeException('แบบประเมินมีการปรับปรุง กรุณารีเฟรชหน้าแล้วกรอกใหม่');
         }
         $answers = [];
         foreach ($questions as $id => $q) {
             $value = $submitted[$id] ?? null;
             if (is_string($value)) $value = trim($value);
             if ($value === null || $value === '' || $value === []) {
-                if ($q['required']) throw new RuntimeException('กรุณาตอบ: '.$q['question_text']);
+                if ($requireAnswers && $q['required']) throw new RuntimeException('กรุณาตอบ '.$q['question_text']);
                 continue;
             }
             $options = json_decode($q['options_json'] ?? '[]',true) ?: [];
@@ -47,6 +52,7 @@ class AssessmentQuestion
                 if (in_array($q['question_type'],['radio','select'],true) && !in_array($value,$options,true)) throw new RuntimeException('ตัวเลือกไม่ถูกต้อง: '.$q['question_text']);
                 if ($q['question_type'] === 'yes_no' && !in_array($value,['ใช่','ไม่ใช่'],true)) throw new RuntimeException('กรุณาเลือก ใช่ หรือ ไม่ใช่');
                 if ($q['question_type'] === 'number' && (!is_numeric($value) || (float)$value < 0)) throw new RuntimeException('กรุณาระบุจำนวนที่ถูกต้อง');
+                if (mb_strlen($value) > ($q['max_length'] ?? 10000)) throw new RuntimeException('คำตอบยาวเกินกำหนด '.$q['question_text']);
             }
             $answers[$id] = $value;
         }
@@ -65,9 +71,10 @@ class AssessmentQuestion
         return $count;
     }
 
-    public static function answersForActive(PDO $pdo, array $historical): array
+    public static function answersForActive(PDO $pdo, array $historical, ?array $active = null): array
     {
-        $active=self::active($pdo); $ids=array_column($active,'id'); $map=[]; $fallback=[];
+        $active ??= self::active($pdo);
+        $ids=array_column($active,'id'); $map=[]; $fallback=[];
         $definitions=[]; foreach($active as $q) $definitions[self::signature($q)]=$q['id'];
         foreach($historical as $answer) {
             $key=self::signature($answer);
