@@ -36,10 +36,11 @@
                 <section class="card card-body p-3 p-md-4">
                     <h5 class="fw-bold mb-3"><i class="bi bi-pen text-primary me-2" aria-hidden="true"></i>รูปแบบช่องลงนาม</h5>
                     <div class="row g-3 mb-3">
-                        <?php foreach (['signature_label','date_label'] as $key): [$label,$max] = ReportSettings::TEXT_FIELDS[$key]; ?>
-                        <div class="col-12 col-md-6">
+                        <?php foreach (['signature_label','date_label','office_phone'] as $key): [$label,$max] = ReportSettings::TEXT_FIELDS[$key]; ?>
+                        <div class="col-12 col-md-4">
                             <label class="form-label" for="<?= e($key) ?>"><?= e($label) ?></label>
-                            <input class="form-control" id="<?= e($key) ?>" name="<?= e($key) ?>" value="<?= e($reportSettings[$key]) ?>" maxlength="<?= $max ?>">
+                            <input class="form-control" id="<?= e($key) ?>" name="<?= e($key) ?>" value="<?= e($reportSettings[$key]) ?>" maxlength="<?= $max ?>"<?= $key === 'office_phone' ? ' placeholder="035-900-091"' : '' ?>>
+                            <?php if ($key === 'office_phone'): ?><div class="form-text">เว้นว่างเพื่อใช้เบอร์ทางการของหน่วยงาน (035-900-091)</div><?php endif; ?>
                         </div>
                         <?php endforeach; ?>
                     </div>

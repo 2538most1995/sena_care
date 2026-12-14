@@ -129,6 +129,10 @@ try {
     ]), $override);
     $check(str_contains($phoneMemo, 'ทางโทรศัพท์') && !str_contains($phoneMemo, 'เยี่ยมบ้าน') && str_contains($phoneMemo, '๒๑ ธันวาคม ๒๕๖๙'), 'Telephone follow-up is not presented as an in-person visit');
     $check(str_contains($phoneMemo, '๐๑๒-๓๔๕') && str_contains($phoneMemo, '&lt;b&gt;ทดสอบ&lt;/b&gt;') && str_contains($phoneMemo, $override['reporter_name']), 'Memo uses the office phone, escapes the student name and honors the signer override');
+    $senaMemo = $memoHtml(array_replace($visit, ['organization_name'=>'สกร.ระดับอำเภอเสนา', 'organization_phone'=>'035-201-234']), $saved);
+    $check(str_contains($senaMemo, '๐๓๕-๙๐๐-๐๙๑') && !str_contains($senaMemo, '๐๓๕-๒๐๑-๒๓๔'), 'Sena district memo replaces legacy placeholder phone with official 035-900-091');
+    $customPhoneMemo = $memoHtml(array_replace($visit, ['organization_name'=>'สกร.ระดับอำเภอเสนา', 'organization_phone'=>'035-201-234']), array_replace($saved, ['office_phone'=>'035-111-222']));
+    $check(str_contains($customPhoneMemo, '๐๓๕-๑๑๑-๒๒๒'), 'Configured office_phone setting overrides the memo phone');
     foreach (['draft', 'cancelled'] as $status) {
         $unsubmitted = (new VisitReportPdf())->pdf(array_replace($visit, ['status'=>$status]), $saved);
         $check(preg_match_all('~/Type\s*/Page\b~', $unsubmitted) === 2, $status.' records have no submission memo');

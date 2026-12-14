@@ -17,6 +17,7 @@ class ReportSettings
         'reporter_label' => ['ข้อความกำกับช่องลงนามของครู', 100],
         'signature_label' => ['ข้อความหน้าช่องลงนาม', 60],
         'date_label' => ['ข้อความหน้าช่องวันที่', 60],
+        'office_phone' => ['เบอร์โทรศัพท์หน่วยงาน (หน้าบันทึกข้อความ)', 40],
     ];
     public const CHECKBOXES = [
         'show_reporter' => 'แสดงช่องลงนามครูผู้เยี่ยม',
@@ -36,6 +37,7 @@ class ReportSettings
             'director_label'=>'ผู้รับรอง', 'reviewer_name'=>'', 'reviewer_position'=>'หัวหน้างานคุณวุฒิตามระดับ',
             'reviewer_label'=>'ผู้ตรวจสอบ', 'reporter_name'=>'', 'reporter_position'=>'ครูผู้เยี่ยม/ครูประจำกลุ่ม',
             'reporter_label'=>'ผู้รับรายงาน', 'signature_label'=>'ลงชื่อ', 'date_label'=>'วันที่',
+            'office_phone'=>'',
             'show_reporter'=>true, 'show_reviewer'=>true, 'show_director'=>true, 'show_date'=>false];
     }
 

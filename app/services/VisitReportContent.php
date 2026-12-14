@@ -90,7 +90,18 @@ final class VisitReportContent
         $digits = fn(string $text) => strtr($text, ['๐','๑','๒','๓','๔','๕','๖','๗','๘','๙']);
         $organization = trim($visit['organization_name'] ?? '');
         $center = trim($visit['center_name'] ?? '');
-        $phone = trim($visit['organization_phone'] ?? '');
+        $configuredPhone = trim((string)($signatures['office_phone'] ?? ''));
+        $dbPhone = trim((string)($visit['organization_phone'] ?? ''));
+        $isSenaOrg = str_contains($organization, 'เสนา') || str_contains($center, 'เสนา');
+        if ($configuredPhone !== '') {
+            $phone = $configuredPhone;
+        } elseif ($dbPhone !== '' && $dbPhone !== '035-201-234') {
+            $phone = $dbPhone;
+        } elseif ($dbPhone === '035-201-234' || $isSenaOrg) {
+            $phone = '035-900-091';
+        } else {
+            $phone = '';
+        }
         $recipient = trim($signatures['recipient_title']) ?: 'ผู้อำนวยการ';
         if ($recipient === 'ผู้อำนวยการ' && $organization !== '') $recipient .= ' '.$organization;
         $student = trim(($visit['prefix'] ?? '').$visit['firstname'].' '.$visit['lastname']);
