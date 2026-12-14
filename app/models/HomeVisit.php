@@ -50,7 +50,7 @@ class HomeVisit
             "SELECT {$teacherName} AS group_teacher_name, hv.*, s.student_code, s.prefix, s.firstname, s.lastname, s.phone, s.profile_image,
                     sa.house_no, sa.moo, sa.subdistrict, sa.district, sa.province, sa.zipcode, sa.latitude AS home_lat, sa.longitude AS home_lng,
                     e.education_level, e.academic_term_id, e.learning_center_id, at.term_name, lc.center_name, o.organization_name,
-                    u.firstname AS teacher_firstname, u.lastname AS teacher_lastname
+                    o.phone AS organization_phone, u.firstname AS teacher_firstname, u.lastname AS teacher_lastname
              FROM home_visits hv
              JOIN students s ON hv.student_id = s.id
              LEFT JOIN student_addresses sa ON sa.id = (

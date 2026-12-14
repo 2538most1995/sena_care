@@ -82,7 +82,7 @@ class ReportController
         include APP_ROOT . '/app/views/layouts/footer.php';
     }
 
-    public function teachers(bool $download = false): void
+    public function teachers(?string $format = null): void
     {
         requireRole('super_admin','admin','executive','teacher');
         $terms = $this->termModel->getActiveTerms();
@@ -98,14 +98,21 @@ class ReportController
         if (isTeacher()) { $query .= ' AND id=?'; $params[] = currentUserId(); }
         $stmt = $this->pdo->prepare($query.' ORDER BY firstname,lastname,id');
         $stmt->execute($params); $teachers = $stmt->fetchAll();
-        $director = trim((string)($_GET['director'] ?? (new ReportSettings())->load()['director_name']));
+        $settings = (new ReportSettings())->load();
+        $director = trim((string)($_GET['director'] ?? $settings['director_name']));
         $director = mb_substr($director,0,150);
         $report = null; $reportError = null;
         try {
             if ($teacherId) $report = (new TeacherVisitReport($this->pdo))->data($teacherId,$termId);
-            if ($download) {
+            if ($format !== null) {
                 if (!$report) throw new InvalidArgumentException('กรุณาเลือกครูและภาคเรียน');
-                $bytes = (new TeacherVisitReport($this->pdo))->pdf($report,$director);
+                if ($format === 'docx') {
+                    require_once APP_ROOT.'/app/services/VisitReportWord.php';
+                    $settings['director_name'] = $director;
+                    (new VisitReportWord($settings))->teacher($report)->download('teacher-visit-'.$teacherId.'-term-'.$termId.'.docx');
+                    return;
+                }
+                $bytes = (new TeacherVisitReport($this->pdo))->pdf($report,$director,$settings);
                 header('Content-Type: application/pdf');
                 header('Content-Disposition: attachment; filename="teacher-visit-'.$teacherId.'-term-'.$termId.'.pdf"');
                 header('Cache-Control: private, no-store');
@@ -116,7 +123,7 @@ class ReportController
         } catch (InvalidArgumentException $e) {
             http_response_code(422); $reportError = $e->getMessage();
         } catch (Throwable $e) {
-            error_log('Teacher PDF: '.$e->getMessage());
+            error_log('Teacher report: '.$e->getMessage());
             http_response_code(500); $reportError = 'สร้างรายงานไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
         }
         $pageTitle = 'รายงานผลการเยี่ยมบ้านรายครู'; $currentPage = 'teacher-reports';

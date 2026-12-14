@@ -18,6 +18,9 @@ $mapUrl = $checkinMapUrl ?? $homeMapUrl;
             <a href="<?= e(url('visits/'.$visit['id'].'/pdf')) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">
                 <i class="bi bi-printer me-1"></i> พิมพ์รายงาน
             </a>
+            <a href="<?= e(url('visits/'.$visit['id'].'/docx')) ?>" class="btn btn-sm btn-outline-primary" download>
+                <i class="bi bi-file-earmark-word me-1"></i> ดาวน์โหลด Word
+            </a>
             <?php if (hasRole('super_admin', 'admin', 'teacher') && ($visit['status'] ?? 'completed') === 'completed'): ?>
             <a href="<?= $baseUrl ?>/visits/<?= $visit['id'] ?>/edit" class="btn btn-sm btn-outline-primary">
                 <i class="bi bi-pencil me-1"></i> แก้ไข

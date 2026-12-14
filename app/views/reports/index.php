@@ -11,7 +11,7 @@ $baseUrl = rtrim((require APP_ROOT . '/app/config/config.php')['app_url'], '/');
             <p class="text-muted small mb-0">สรุปความก้าวหน้าการเยี่ยมบ้าน และรายงานความเสี่ยงของผู้เรียน สกร.</p>
         </div>
         <div class="d-flex flex-wrap gap-2 no-print">
-            <a class="btn btn-primary" href="<?= $baseUrl ?>/reports/teachers?term_id=<?= $termId ?>"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>PDF รายงานรายครู</a>
+            <a class="btn btn-primary" href="<?= $baseUrl ?>/reports/teachers?term_id=<?= $termId ?>"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>รายงานรายครู (PDF / Word)</a>
             <form method="GET" action="<?= $baseUrl ?>/reports" class="d-flex align-items-center gap-2">
                 <select name="term_id" class="form-select" onchange="this.form.submit();">
                     <?php foreach ($terms as $t): ?>

@@ -380,9 +380,19 @@ Visit teacher labels use primary and joint teachers assigned to the enrollment. 
 
 The visit-planning workflow is retired. `/visits` lists current API students (teachers see primary/joint assignments; district admins see all groups), with group, level, term and visit-status filters. Each student appears once with direct record/view/edit actions; `/visits/history` preserves individual dated visit records. Old planning GET links redirect to the roster and planning POST returns 410 without writing. Historical plan foreign keys are retained, but new records do not require or create appointments. Dashboard “เยี่ยมวันนี้” counts completed visits on today's date rather than appointments.
 
+### ดาวน์โหลดรายงาน Word ที่แก้ไขได้
+
+- ในหน้าเยี่ยมบ้าน เลือกครั้งที่เยี่ยมแล้วกดไอคอน Word หรือเปิดรายละเอียดแล้วกด **ดาวน์โหลด Word** (`/visits/{id}/docx`) บันทึกที่เสร็จสมบูรณ์มีหน้าบันทึกข้อความพร้อมตราครุฑเช่นเดียวกับ PDF
+- หน้า **รายงานเยี่ยมบ้านรายครู** เลือกครูและภาคเรียน แล้วกด **ดาวน์โหลด Word** (`/reports/teachers/docx`) เพื่อรับหน้าสรุปและรายละเอียดแต่ละครั้งในไฟล์เดียว
+- ทั้งสองรูปแบบใช้สิทธิ์เดิมและข้อมูลชุดเดียวกัน รวมถึงภาพประกอบ พิกัด และผู้ลงนาม การแก้ไขไฟล์ที่ดาวน์โหลดไม่มีผลต่อข้อมูลในระบบ
+- เซิร์ฟเวอร์ใช้ PHP 8.2+ พร้อม `zip`, `mbstring` และ `gd` ที่รองรับ WebP ติดตั้งไลบรารีตาม composer.lock เช่นเดียวกับ PDF แนะนำให้เปิด `intl` เพื่อแทรกจุดตัดคำไทยในข้อความยาวเฉพาะไฟล์ Word ถ้าไม่มี ระบบจะให้ Word ตัดคำเอง
+- เครื่องที่เปิดไฟล์ควรติดตั้ง **TH Sarabun New** จาก `resources/fonts` เพื่อให้ระยะบรรทัดและการแบ่งหน้าใกล้เคียงตัวอย่าง
+
 ### พิมพ์รายงานรายบุคคลรูปแบบทางการ
 
-ปุ่ม **พิมพ์รายงาน** ในหน้ารายละเอียดเยี่ยมเปิด `/visits/{id}/pdf` เป็น PDF A4 ในแท็บใหม่ ใช้รูปแบบหัวรายงานสีน้ำเงินเข้ม ตารางพื้นอ่อน ฟอนต์ TH Sarabun New และช่องลงนามครูประจำกลุ่ม/ผู้อำนวยการ รายงานรวมรายครูใช้รายละเอียดรูปแบบเดียวกันหลังหน้าสรุป
+ปุ่ม **พิมพ์รายงาน** ในหน้ารายละเอียดเยี่ยมเปิด `/visits/{id}/pdf` เป็น PDF A4 ในแท็บใหม่ เมื่อบันทึกเสร็จสมบูรณ์ ระบบจะแนบบันทึกข้อความพร้อมตราครุฑเป็นหน้าแรก เว้นเลขที่หนังสือให้กรอก ใช้วันที่พิมพ์เป็นวันที่จัดทำ และระบุวันที่เยี่ยมจริงในเนื้อหา ผู้รับและผู้ลงนามอิงจากหน้า **ตั้งค่า** ต้องติดตั้งไฟล์ `resources/images/garuda.png` พร้อมฟอนต์ TH Sarabun New
+
+รายงานแนบเริ่มนับเลขหน้าจาก 1 ใช้หัวรายงานสีน้ำเงินเข้ม ตารางพื้นอ่อน และช่องลงนามเดิม ฉบับร่างและรายการยกเลิกไม่มีบันทึกปะหน้า รายงานรวมรายครูยังใช้หน้าสรุปเดียวก่อนรายละเอียดทุกราย
 
 - ภาพแนบทุกรูปแสดงเต็มภาพ รักษาสัดส่วน กว้างไม่เกิน 82 มม. สูงไม่เกิน 78 มม. เรียงครั้งละสองรูปและเพิ่มหน้าเมื่อจำเป็น
 - ผู้บันทึกข้อมูลแสดงแยกจากครูผู้เยี่ยม คำตอบย้อนหลังที่ต่างกันยังแสดงในช่องคำถามเดิมพร้อมคำอธิบาย ไม่แก้ไขข้อมูลจริงเพื่อจัดหน้ารายงาน

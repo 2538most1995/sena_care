@@ -217,7 +217,7 @@ function initVisitRoundSelection() {
         const base = select.dataset.visitBase + '/' + id;
         row.querySelectorAll('[data-visit-action]').forEach(action => {
             const type = action.dataset.visitAction;
-            const suffix = { view: '', edit: '/edit', pdf: '/pdf', cancel: '/cancel' }[type];
+            const suffix = { view: '', edit: '/edit', pdf: '/pdf', docx: '/docx', cancel: '/cancel' }[type];
             if (suffix === undefined) return;
             action.setAttribute(type === 'cancel' ? 'action' : 'href', base + suffix);
         });

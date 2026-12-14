@@ -201,8 +201,8 @@ class VisitController
         }
     }
 
-    /** A dedicated A4 PDF, rather than printing the application navigation and cards. */
-    public function pdf(int $id): void
+    /** Both exports use the same authorization and visit snapshot. */
+    public function report(int $id, string $format): void
     {
         requireRole('super_admin','admin','executive','teacher');
         $visit=$this->visitModel->findById($id);
@@ -212,6 +212,11 @@ class VisitController
         }
         $tasks=$this->pdo->prepare('SELECT title,status,due_date FROM followups WHERE home_visit_id=? ORDER BY id');
         $tasks->execute([$id]); $visit['followups']=$tasks->fetchAll();
+        if ($format === 'docx') {
+            require_once APP_ROOT.'/app/services/VisitReportWord.php';
+            (new VisitReportWord())->individual($visit)->download('home-visit-'.$id.'.docx');
+            return;
+        }
         require_once APP_ROOT.'/app/services/VisitReportPdf.php';
         $bytes=(new VisitReportPdf())->pdf($visit);
         header('Content-Type: application/pdf');

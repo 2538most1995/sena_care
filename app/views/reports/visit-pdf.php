@@ -2,11 +2,8 @@
 if (!defined('APP_ROOT')) die();
 $escape=fn($s)=>htmlspecialchars((string)($s??''),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
 $text=fn($s)=>nl2br($escape(trim((string)($s??''))===''?'ไม่ได้บันทึก':$s));
-$studentName=trim(($v['prefix']??'').$v['firstname'].' '.$v['lastname']);
-$teacherName=$v['group_teacher_name']?:'ยังไม่ระบุครูประจำกลุ่ม';
-$riskNames=['low'=>'เสี่ยงต่ำ','medium'=>'เสี่ยงปานกลาง','high'=>'เสี่ยงสูง','critical'=>'เสี่ยงวิกฤต'];
-$visitTypes=['home_visit'=>'ลงพื้นที่เยี่ยมบ้าน','phone'=>'โทรศัพท์','line'=>'LINE','at_center'=>'พบที่ศูนย์การเรียนรู้','parent_meeting'=>'ประชุมผู้ปกครอง','online'=>'ออนไลน์','other'=>'อื่นๆ'];
-$statusNames=['completed'=>'เยี่ยมแล้ว','draft'=>'ฉบับร่าง','cancelled'=>'ยกเลิก'];
+['studentName'=>$studentName, 'teacherName'=>$teacherName, 'sections'=>$sections, 'address'=>$address,
+ 'checkin'=>$checkin, 'home'=>$home, 'mapLabel'=>$mapLabel, 'mapUrl'=>$mapUrl] = $details;
 $pairs=function(array $items) use($text) {
     if (!$items) $items=[['ผลการสำรวจ','ไม่ได้บันทึก']];
     echo '<table class="formal-data" autosize="1"><tbody>';
@@ -23,20 +20,6 @@ $notes=function(array $items) use($text) {
     foreach($items as $item) echo '<tr><td class="field">'.$text($item[0]).'</td><td>'.$text($item[1]).(!empty($item[2])?'<br><span class="small">คำตอบเดิมอีกชุดที่แตกต่างกัน</span>':'').'</td></tr>';
     echo '</tbody></table>';
 };
-$address=implode(' ',array_filter([
-    !empty($v['house_no'])?'บ้านเลขที่ '.$v['house_no']:null,!empty($v['moo'])?'หมู่ '.$v['moo']:null,
-    !empty($v['subdistrict'])?'ต.'.$v['subdistrict']:null,!empty($v['district'])?'อ.'.$v['district']:null,
-    !empty($v['province'])?'จ.'.$v['province']:null,$v['zipcode']??null
-]));
-$coordinate=function($lat,$lng) {
-    if ($lat===null || $lng===null || $lat==='' || $lng==='' || !is_numeric($lat) || !is_numeric($lng) || abs((float)$lat)>90 || abs((float)$lng)>180) return null;
-    return number_format((float)$lat,6,'.','').', '.number_format((float)$lng,6,'.','');
-};
-$checkin=$coordinate($v['checkin_latitude']??null,$v['checkin_longitude']??null);
-$home=$coordinate($v['home_lat']??null,$v['home_lng']??null);
-$mapCoordinate=$checkin??$home;
-$mapLabel=$checkin?'ตำแหน่งเช็คอิน':'บ้านผู้เรียน';
-$mapUrl=$mapCoordinate?'https://www.google.com/maps?q='.rawurlencode($mapCoordinate):null;
 ?>
 <style>
 body {font-family:thsarabun;font-size:16pt;line-height:1.17;color:#263c53}
@@ -70,12 +53,7 @@ table.formal-data {width:100%;border-collapse:collapse;font-size:15pt;table-layo
     <p class="formal-subtitle">ภาคเรียน <?= $escape($v['term_name']??'-') ?> &nbsp; • &nbsp; วันที่เยี่ยม <?= $escape(thaiDate($v['visit_date'])) ?></p>
 </div>
 <h2 class="formal-section">1. &nbsp; ข้อมูลทั่วไปและการเยี่ยมบ้าน</h2>
-<?php $pairs([
-    ['ชื่อ - สกุล',$studentName],['รหัสผู้เรียน',$v['student_code']],
-    ['กลุ่มเรียน / ศกร.',$v['center_name']??''],['ระดับชั้น',educationLevelName($v['education_level']??'')],
-    ['ครูผู้เยี่ยม',$teacherName],['วันที่เยี่ยม',thaiDate($v['visit_date'])],
-    ['ระดับความเสี่ยง',$riskNames[$v['risk_level']]??$v['risk_level']],['สถานะ / ประเภท',($statusNames[$v['status']]??$v['status']).' / '.($visitTypes[$v['visit_type']]??$v['visit_type'])],
-]); ?>
+<?php $pairs($details['general']); ?>
 <?php if($address!==''): ?><p class="formal-caption"><b>ที่อยู่ผู้เรียน:</b> <?= $escape($address) ?></p><?php endif; ?>
 
 <h2 class="formal-section">2. &nbsp; สภาพครอบครัวและการดำรงชีวิต</h2>
@@ -88,14 +66,7 @@ table.formal-data {width:100%;border-collapse:collapse;font-size:15pt;table-layo
 
 <h2 class="formal-section">5. &nbsp; สรุปผลการเยี่ยมและข้อเสนอแนะ</h2>
 <?php
-$summaryItems=[['ผลการเยี่ยมบ้าน',$v['summary']??'']];
-if(trim((string)($v['problem']??''))!=='') $summaryItems[]=['ปัญหาที่พบ',$v['problem']];
-if(trim((string)($v['student_need']??''))!=='') $summaryItems[]=['ความต้องการของผู้เรียน',$v['student_need']];
-$summaryItems[]=['ข้อเสนอแนะของครู',$v['teacher_recommendation']??''];
-foreach($sections['recommendation'] as $item) {
-    if(trim($item[1])!=='' && trim($item[1])!==trim((string)($v['teacher_recommendation']??''))) $summaryItems[]=$item;
-}
-$notes($summaryItems);
+$notes($details['summaryItems']);
 ?>
 
 <!--REPORT_CHUNK-->
@@ -120,10 +91,8 @@ $notes($summaryItems);
 <?php if(!$v['photos']): ?><p class="formal-caption">ไม่มีภาพแนบในบันทึกนี้</p><?php endif; ?>
 
 <h2 class="formal-section">7. &nbsp; แนวทางการติดตามเพิ่มเติม</h2>
-<?php $followup=($v['followup_required']??false)?'ต้องติดตามต่อ':'ไม่ได้ระบุให้ติดตามต่อ';
-if(!empty($v['next_followup_date'])) $followup.=' • กำหนด '.thaiDate($v['next_followup_date']);
-$notes([['การติดตามผล',$followup]]);
-foreach($v['followups']??[] as $task): ?><p class="formal-caption"><?= $escape($task['title']) ?> (<?= $escape(['pending'=>'รอดำเนินการ','in_progress'=>'กำลังดำเนินการ','completed'=>'เสร็จสิ้น','cancelled'=>'ยกเลิก'][$task['status']]??$task['status']) ?>) <?= !empty($task['due_date'])?'กำหนด '.$escape(thaiDate($task['due_date'])):'' ?></p><?php endforeach; ?>
+<?php $notes([['การติดตามผล',$details['followup']]]);
+foreach($details['tasks'] as $task): ?><p class="formal-caption"><?= $escape($task) ?></p><?php endforeach; ?>
 
 <div style="page-break-inside:avoid">
 <h2 class="formal-section">8. &nbsp; การยืนยันพิกัด GPS และแผนที่</h2>

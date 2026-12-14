@@ -58,6 +58,7 @@ try {
     $check(!array_filter(array_intersect_key($store->save($unchecked), ReportSettings::CHECKBOXES)), 'Unchecked options persist as false');
     $visit = ['firstname'=>'ผู้เรียน','lastname'=>'ทดสอบ','prefix'=>'นางสาว','student_code'=>'TEST001',
         'group_teacher_name'=>'นายครู เจ้าของบันทึก','term_name'=>'2/2569','visit_date'=>'2026-11-08',
+        'organization_name'=>'ศูนย์ส่งเสริมการเรียนรู้ระดับอำเภอทดสอบ',
         'center_name'=>'ศกร. ทดสอบ','education_level'=>'upper_secondary','risk_level'=>'low',
         'status'=>'completed','visit_type'=>'home_visit','photos'=>[],'answers'=>[],
         'summary'=>'ทดสอบรายงานโดยไม่ใช้ข้อมูลจริง','teacher_recommendation'=>'ติดตามการเรียนอย่างต่อเนื่อง'];
@@ -111,6 +112,21 @@ try {
     $report = ['teacher'=>['prefix'=>'นาย','firstname'=>'ครู','lastname'=>'เจ้าของบันทึก','organization_name'=>'ศูนย์ส่งเสริมการเรียนรู้ระดับอำเภอทดสอบ'],
         'term'=>['term_name'=>'2/2569'],'assigned'=>1,'visitedStudents'=>1,'highRisk'=>0,'photoCount'=>0,'visits'=>[$visit]];
     $individual = (new VisitReportPdf())->pdf($visit, $saved);
+    $memo = VisitReportPdf::memoHtml($visit, $saved);
+    $check(str_contains($memo, 'บันทึกข้อความ') && str_contains($memo, 'resources/images/garuda.png') && is_file(APP_ROOT.'/resources/images/garuda.png'), 'Internal memorandum uses the packaged Garuda');
+    $check(str_contains($memo, $saved['recipient_title']) && str_contains($memo, $visit['group_teacher_name']) && str_contains($memo, '๘ พฤศจิกายน ๒๕๖๙'), 'Memo uses the configured recipient, visit teacher and actual visit date');
+    $hiddenMemo = VisitReportPdf::memoHtml($visit, $hidden);
+    $check(!str_contains($hiddenMemo, 'ความเห็นของผู้ตรวจสอบ') && !str_contains($hiddenMemo, $saved['director_name']) && !str_contains($hiddenMemo, $visit['group_teacher_name']), 'Hidden signatures stay hidden on the memo');
+    $phoneMemo = VisitReportPdf::memoHtml(array_replace($visit, [
+        'visit_type'=>'phone', 'organization_phone'=>'012-345', 'firstname'=>'<b>ทดสอบ</b>',
+        'followup_required'=>true, 'next_followup_date'=>'2026-12-21',
+    ]), $override);
+    $check(str_contains($phoneMemo, 'ทางโทรศัพท์') && !str_contains($phoneMemo, 'เยี่ยมบ้าน') && str_contains($phoneMemo, '๒๑ ธันวาคม ๒๕๖๙'), 'Telephone follow-up is not presented as an in-person visit');
+    $check(str_contains($phoneMemo, '๐๑๒-๓๔๕') && str_contains($phoneMemo, '&lt;b&gt;ทดสอบ&lt;/b&gt;') && str_contains($phoneMemo, $override['reporter_name']), 'Memo uses the office phone, escapes the student name and honors the signer override');
+    foreach (['draft', 'cancelled'] as $status) {
+        $unsubmitted = (new VisitReportPdf())->pdf(array_replace($visit, ['status'=>$status]), $saved);
+        $check(preg_match_all('~/Type\s*/Page\b~', $unsubmitted) === 2, $status.' records have no submission memo');
+    }
     $teacher = (new TeacherVisitReport(new PDO('sqlite::memory:')))->pdf($report, null, $saved);
     $check(str_starts_with($individual,'%PDF-') && strlen($individual)>10000, 'Individual PDF renders');
     $check(str_starts_with($teacher,'%PDF-') && strlen($teacher)>10000, 'Teacher PDF and included visit render');
@@ -119,7 +135,7 @@ try {
         ['stored_name'=>'__report_fixture_missing_b.jpg','caption'=>'หลักฐานทดสอบ 2'],
     ]]);
     $twoPhotoPdf = (new VisitReportPdf())->pdf($twoPhotoVisit, $multiline);
-    $check(preg_match_all('~/Type\s*/Page\b~', $twoPhotoPdf) === 2, 'Two photo slots, home QR and multiline signatures fit two A4 pages');
+    $check(preg_match_all('~/Type\s*/Page\b~', $twoPhotoPdf) === 3, 'One memo plus two report pages with photo slots, home QR and multiline signatures');
     // Optional destination retains only synthetic artifacts for visual QA.
     if (isset($argv[1])) {
         if (!is_dir($argv[1])) mkdir($argv[1],0700,true);

@@ -247,9 +247,9 @@ try {
         exit;
     }
 
-    if (preg_match('#^/visits/(\d+)/pdf$#', $path, $matches)) {
+    if (preg_match('#^/visits/(\d+)/(pdf|docx)$#', $path, $matches)) {
         if ($method !== 'GET') { http_response_code(405); header('Allow: GET'); exit; }
-        (new VisitController())->pdf((int)$matches[1]);
+        (new VisitController())->report((int)$matches[1], $matches[2]);
         exit;
     }
 
@@ -334,8 +334,9 @@ try {
     }
 
     // ── Reports ──
-    if ($path === '/reports/teachers' || $path === '/reports/teachers/pdf') {
-        (new ReportController())->teachers($path === '/reports/teachers/pdf');
+    if (preg_match('#^/reports/teachers(?:/(pdf|docx))?$#', $path, $matches)) {
+        if (($matches[1] ?? null) === 'docx' && $method !== 'GET') { http_response_code(405); header('Allow: GET'); exit; }
+        (new ReportController())->teachers($matches[1] ?? null);
         exit;
     }
 
