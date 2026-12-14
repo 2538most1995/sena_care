@@ -19,9 +19,11 @@ $user = currentUser();
     </div>
 
     <div class="navbar-right">
-        <!-- Search Toggle -->
-        <button class="navbar-btn d-none d-md-flex" id="globalSearchToggle" title="ค้นหา" data-bs-toggle="modal" data-bs-target="#globalSearchModal">
+        <!-- Search Toggle (Desktop & Mobile) -->
+        <button class="navbar-btn global-search-trigger" id="globalSearchToggle" title="ค้นหาผู้เรียน (⌘K)" aria-label="ค้นหาผู้เรียน" data-bs-toggle="modal" data-bs-target="#globalSearchModal">
             <i class="bi bi-search"></i>
+            <span class="d-none d-xl-inline small text-muted ms-1">ค้นหาผู้เรียน</span>
+            <kbd class="d-none d-xl-inline ms-2 search-kbd">⌘K</kbd>
         </button>
 
         <!-- Notifications -->
@@ -65,7 +67,8 @@ $user = currentUser();
             <ul class="dropdown-menu dropdown-menu-end">
                 <li class="dropdown-header">
                     <strong><?= e(($user['firstname'] ?? '') . ' ' . ($user['lastname'] ?? '')) ?></strong>
-                    <br><small class="text-muted"><?= e($user['email'] ?? $user['username'] ?? '') ?></small>
+                    <?php $navEmail = displayEmail($user['email'] ?? ''); ?>
+                    <br><small class="text-muted"><?= e($navEmail !== '-' ? $navEmail : ($user['username'] ?? '')) ?></small>
                 </li>
                 <li><hr class="dropdown-divider"></li>
                 <li><a class="dropdown-item" href="<?= $baseUrl ?>/profile"><i class="bi bi-person me-2"></i>โปรไฟล์</a></li>
@@ -85,18 +88,23 @@ $user = currentUser();
 </header>
 
 <!-- Global Search Modal -->
-<div class="modal fade" id="globalSearchModal" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
+<div class="modal fade" id="globalSearchModal" tabindex="-1" aria-labelledby="globalSearchLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered search-modal-dialog">
+        <div class="modal-content search-modal-content">
             <div class="modal-body p-3">
-                <form method="get" action="<?= e(url('students')) ?>"><div class="input-group">
-                    <span class="input-group-text bg-transparent border-end-0"><i class="bi bi-search"></i></span>
-                    <input type="text" class="form-control border-start-0" id="globalSearchInput" name="search" 
-                           placeholder="ค้นหาผู้เรียน (ชื่อ, รหัส, เบอร์โทร, ตำบล...)" autofocus>
-                </div>
-                <button type="submit" class="btn btn-primary mt-3">ค้นหาผู้เรียน</button></form>
-                <div id="searchResults" class="mt-3 d-none">
-                    <!-- AJAX search results -->
+                <form method="get" action="<?= e(url('students')) ?>" id="globalSearchForm" data-search-api="<?= e(url('api/students/search')) ?>">
+                    <div class="search-modal-bar">
+                        <i class="bi bi-search search-modal-icon" aria-hidden="true"></i>
+                        <label for="globalSearchInput" id="globalSearchLabel" class="visually-hidden">ค้นหาผู้เรียน</label>
+                        <input type="search" class="form-control border-0 shadow-none bg-transparent" id="globalSearchInput" name="search"
+                               placeholder="พิมพ์ชื่อ, นามสกุล หรือรหัสนักศึกษา..." autocomplete="off">
+                        <button type="submit" class="btn btn-sm btn-primary rounded-pill px-3 flex-shrink-0">ค้นหา</button>
+                        <button type="button" class="btn-close ms-1 flex-shrink-0" data-bs-dismiss="modal" aria-label="ปิดหน้าต่างค้นหา"></button>
+                    </div>
+                </form>
+                <div id="searchResults" class="search-results-list d-none" aria-live="polite"></div>
+                <div id="searchHint" class="search-modal-hint">
+                    <span><i class="bi bi-lightning-charge me-1"></i>พิมพ์อย่างน้อย 2 ตัวอักษรเพื่อค้นหาแบบทันที หรือกด Enter เพื่อดูทั้งหมด</span>
                 </div>
             </div>
         </div>

@@ -62,6 +62,46 @@ class StudentController
         include APP_ROOT . '/app/views/layouts/footer.php';
     }
 
+    /**
+     * Quick AJAX search for global command-palette modal
+     */
+    public function apiSearch(): void
+    {
+        header('Cache-Control: private, no-store');
+        if (!isLoggedIn()) jsonResponse(false, 'กรุณาเข้าสู่ระบบ', null, 401);
+        requireLogin();
+
+        $q = trim((string)($_GET['q'] ?? ''));
+        if (mb_strlen($q) < 1) {
+            jsonResponse(true, '', []);
+        }
+
+        $filters = [
+            'search'     => mb_substr($q, 0, 80),
+            'term_id'    => (int)($_GET['term_id'] ?? currentTermId()),
+            'teacher_id' => isTeacher() ? currentUserId() : '',
+        ];
+        $rows = $this->studentModel->getAll($filters, 1, 8)['data'] ?? [];
+        $items = [];
+        foreach ($rows as $s) {
+            $items[] = [
+                'id'              => (int)$s['id'],
+                'student_code'    => (string)($s['student_code'] ?? ''),
+                'full_name'       => trim(($s['prefix'] ?? '') . ($s['firstname'] ?? '') . ' ' . ($s['lastname'] ?? '')),
+                'initial'         => avatarInitial($s['firstname'] ?? '', $s['prefix'] ?? ''),
+                'education_level' => educationLevelName($s['education_level'] ?? ''),
+                'center_name'     => (string)($s['center_name'] ?? ''),
+                'phone_display'   => formatPhone($s['phone'] ?? ''),
+                'phone_href'      => phoneTelHref($s['phone'] ?? ''),
+                'visit_count'     => (int)($s['visit_count'] ?? 0),
+                'can_visit'       => canCreateVisitForCenter((int)($s['learning_center_id'] ?? 0)),
+                'url'             => url('students/' . (int)$s['id']),
+                'visit_url'       => url('visits/create/' . (int)$s['id']),
+            ];
+        }
+        jsonResponse(true, '', $items);
+    }
+
     /** Return a phone for an authorized roster row without delaying the page. */
     public function apiPhone(int $id): void
     {
@@ -140,13 +180,13 @@ class StudentController
         }
         $enrollmentHistory = $this->enrollmentModel->getStudentHistory($id);
 
-        // Fetch home visits
+        // Fetch active (non-cancelled) home visits
         $pdo = Database::getConnection();
         $stmtVisits = $pdo->prepare(
             "SELECT hv.*, u.firstname AS teacher_firstname, u.lastname AS teacher_lastname
              FROM home_visits hv
              JOIN users u ON hv.teacher_id = u.id
-             WHERE hv.student_id = ?
+             WHERE hv.student_id = ? AND hv.status != 'cancelled'
              ORDER BY hv.visit_date DESC, hv.id DESC"
         );
         $stmtVisits->execute([$id]);
@@ -305,6 +345,33 @@ class StudentController
             redirect(url('students'));
         }
 
+        $sourceLink = Database::getConnection()->prepare("SELECT 1 FROM sdl_links WHERE entity='student' AND local_id=? LIMIT 1");
+        $sourceLink->execute([$id]);
+        $sourceManaged = (bool)$sourceLink->fetchColumn();
+
+        // Display-only SDL reference values so teachers see what SDL already holds without persisting PII locally.
+        $sdlProfile = [];
+        $sdlContacts = [];
+        if ($sourceManaged) {
+            require_once APP_ROOT . '/app/services/SdlStudentProfile.php';
+            $api = (new SdlApiClient())->withTimeout(5);
+            if ($api->enabled()) {
+                try {
+                    $sourceLevel = match ($student['education_level'] ?? '') {
+                        'primary' => 1, 'lower_secondary' => 2, 'upper_secondary' => 3, default => null,
+                    };
+                    $response = $api->request('students/' . rawurlencode($student['student_code']) . '/profile' . ($sourceLevel ? '?level=' . $sourceLevel : ''));
+                    $source = $response['data'] ?? [];
+                    if (is_array($source) && (string)($source['code'] ?? '') === (string)$student['student_code']) {
+                        $sdlProfile = SdlStudentProfile::fields($source);
+                        $sdlContacts = SdlStudentProfile::contacts($source);
+                    }
+                } catch (Throwable $error) {
+                    error_log('SDL student profile unavailable');
+                }
+            }
+        }
+
         $address = $this->addressModel->findByStudentId($id, 'home');
         $contact = $this->contactModel->getPrimary($id);
         $terms = $this->termModel->getActiveTerms();
@@ -332,12 +399,20 @@ class StudentController
             exit;
         }
 
+        $existing = $this->studentModel->findById($id, currentTermId());
+        if (!$existing) {
+            setFlash('danger', 'ไม่พบข้อมูลผู้เรียน');
+            redirect(url('students'));
+        }
+
         $sourceLink = Database::getConnection()->prepare("SELECT 1 FROM sdl_links WHERE entity='student' AND local_id=?");
         $sourceLink->execute([$id]);
         $sourceManaged = (bool)$sourceLink->fetchColumn();
         if ($sourceManaged) {
-            $existing = $this->studentModel->findById($id, currentTermId());
             $_POST['student_code'] = $existing['student_code'];
+            $_POST['prefix'] = $existing['prefix'];
+            $_POST['firstname'] = $existing['firstname'];
+            $_POST['lastname'] = $existing['lastname'];
         }
 
 
@@ -352,43 +427,58 @@ class StudentController
             redirect(url('students/' . $id . '/edit'));
         }
 
+        $rawGender = trim((string)($_POST['gender'] ?? ''));
+        $gender = in_array($rawGender, ['male', 'female', 'other'], true) ? $rawGender : null;
+
         Database::beginTransaction();
         try {
-            $this->studentModel->update($id, [
-                'student_code' => trim($_POST['student_code']),
-                'citizen_id'   => trim($_POST['citizen_id'] ?? ''),
-                'prefix'       => trim($_POST['prefix'] ?? 'นาย'),
-                'firstname'    => trim($_POST['firstname']),
-                'lastname'     => trim($_POST['lastname']),
-                'nickname'     => trim($_POST['nickname'] ?? ''),
-                'gender'       => $_POST['gender'] ?? 'male',
-                'birthdate'    => !empty($_POST['birthdate']) ? $_POST['birthdate'] : null,
-                'phone'        => trim($_POST['phone'] ?? ''),
-                'email'        => trim($_POST['email'] ?? ''),
-                'occupation'   => trim($_POST['occupation'] ?? ''),
-            ]);
+            $updatePayload = [
+                'nickname'   => trim((string)($_POST['nickname'] ?? '')),
+                'phone'      => trim((string)($_POST['phone'] ?? '')),
+                'email'      => trim((string)($_POST['email'] ?? ($existing['email'] ?? ''))),
+                'occupation' => trim((string)($_POST['occupation'] ?? ($existing['occupation'] ?? ''))),
+            ];
+            if (!$sourceManaged) {
+                $updatePayload = array_merge($updatePayload, [
+                    'student_code' => trim((string)$_POST['student_code']),
+                    'citizen_id'   => trim((string)($_POST['citizen_id'] ?? '')),
+                    'prefix'       => trim((string)($_POST['prefix'] ?? 'นาย')),
+                    'firstname'    => trim((string)$_POST['firstname']),
+                    'lastname'     => trim((string)$_POST['lastname']),
+                    'gender'       => $gender,
+                    'birthdate'    => !empty($_POST['birthdate']) ? $_POST['birthdate'] : null,
+                ]);
+            } elseif ($gender !== null) {
+                $updatePayload['gender'] = $gender;
+            }
+            $this->studentModel->update($id, $updatePayload);
 
-            // Update address
+            // Update address (only save coordinates when explicitly provided and valid)
+            $latVal = trim((string)($_POST['latitude'] ?? ''));
+            $lngVal = trim((string)($_POST['longitude'] ?? ''));
+            $hasCoords = is_numeric($latVal) && is_numeric($lngVal)
+                && abs((float)$latVal) <= 90 && abs((float)$lngVal) <= 180;
+
             $this->addressModel->saveOrUpdate($id, [
-                'house_no'    => trim($_POST['house_no'] ?? ''),
-                'moo'         => trim($_POST['moo'] ?? ''),
-                'village'     => trim($_POST['village'] ?? ''),
-                'subdistrict' => trim($_POST['subdistrict'] ?? ''),
-                'district'    => trim($_POST['district'] ?? ''),
-                'province'    => trim($_POST['province'] ?? ''),
-                'zipcode'     => trim($_POST['zipcode'] ?? ''),
-                'latitude'    => !empty($_POST['latitude']) ? (float)$_POST['latitude'] : null,
-                'longitude'   => !empty($_POST['longitude']) ? (float)$_POST['longitude'] : null,
-                'landmark'    => trim($_POST['landmark'] ?? ''),
+                'house_no'    => trim((string)($_POST['house_no'] ?? '')),
+                'moo'         => trim((string)($_POST['moo'] ?? '')),
+                'village'     => trim((string)($_POST['village'] ?? '')),
+                'subdistrict' => trim((string)($_POST['subdistrict'] ?? '')),
+                'district'    => trim((string)($_POST['district'] ?? '')),
+                'province'    => trim((string)($_POST['province'] ?? '')),
+                'zipcode'     => trim((string)($_POST['zipcode'] ?? '')),
+                'latitude'    => $hasCoords ? (float)$latVal : null,
+                'longitude'   => $hasCoords ? (float)$lngVal : null,
+                'landmark'    => trim((string)($_POST['landmark'] ?? '')),
             ], 'home');
 
             // Update contact
-            if (!empty($_POST['parent_name'])) {
+            if (!empty(trim((string)($_POST['parent_name'] ?? '')))) {
                 $this->contactModel->savePrimary($id, [
-                    'name'         => trim($_POST['parent_name']),
-                    'relationship' => trim($_POST['parent_relationship'] ?? 'ผู้ปกครอง'),
-                    'phone'        => trim($_POST['parent_phone'] ?? ''),
-                    'occupation'   => trim($_POST['parent_occupation'] ?? ''),
+                    'name'         => trim((string)$_POST['parent_name']),
+                    'relationship' => trim((string)($_POST['parent_relationship'] ?? '')) ?: 'ผู้ปกครอง',
+                    'phone'        => trim((string)($_POST['parent_phone'] ?? '')),
+                    'occupation'   => trim((string)($_POST['parent_occupation'] ?? '')),
                 ]);
             }
 

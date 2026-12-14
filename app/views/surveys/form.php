@@ -1,11 +1,12 @@
 <?php if (!defined('APP_ROOT')) die(); ?>
 <div class="container-fluid px-3 px-md-4 py-3 visit-record-page"><div class="mx-auto" style="max-width:850px">
-<a href="<?= e(url('surveys?term_id='.$termId)) ?>">← กลับหน้าสำรวจผู้เรียน</a>
-<div class="card border-0 shadow-sm mt-3 mb-4"><div class="card-body"><h4 class="fw-bold">แบบสำรวจผู้เรียนรายบุคคล</h4>
-<h5><?= e($student['prefix'].$student['firstname'].' '.$student['lastname']) ?></h5>
-<p class="mb-1">รหัสนักศึกษา <?= e($student['student_code']) ?> · ภาคเรียน <?= e($student['term_name']) ?></p><p><?= e($student['center_name']??'-') ?> · ครู <?= e(($student['teacher_firstname']??'').' '.($student['teacher_lastname']??'')) ?></p>
-<a href="<?= e(url('students/'.$student['id'])) ?>">ดูข้อมูลผู้เรียน ที่อยู่ และการเยี่ยมบ้าน</a>
-<p class="small text-muted mb-0 mt-2">สอบถามเวลาเรียนที่สะดวก ความพร้อม และสิ่งที่ผู้เรียนต้องการให้ครูช่วยในภาคเรียนนี้</p>
+<a href="<?= e(url('surveys?term_id='.$termId)) ?>" data-back-link class="text-decoration-none text-secondary small fw-medium"><i class="bi bi-arrow-left me-1"></i>กลับหน้าสำรวจผู้เรียน</a>
+<div class="card border-0 shadow-sm mt-3 mb-4"><div class="card-body p-4"><h4 class="fw-bold mb-2">แบบสำรวจผู้เรียนรายบุคคล</h4>
+<h5 class="fw-semibold mb-1"><?= e($student['prefix'].$student['firstname'].' '.$student['lastname']) ?></h5>
+<p class="small text-muted mb-1">รหัสนักศึกษา <?= e($student['student_code']) ?> · ภาคเรียน <?= e($student['term_name']) ?></p>
+<p class="small text-muted mb-2"><?= e($student['center_name']??'-') ?> · ครู <?= e(($student['teacher_firstname']??'').' '.($student['teacher_lastname']??'')) ?></p>
+<a href="<?= e(url('students/'.$student['id'])) ?>" class="btn btn-sm btn-outline-primary rounded-pill"><i class="bi bi-person-vcard me-1"></i>ดูข้อมูลผู้เรียน ที่อยู่ และการเยี่ยมบ้าน</a>
+<p class="small text-muted mb-0 mt-3">สอบถามเวลาเรียนที่สะดวก ความพร้อม และสิ่งที่ผู้เรียนต้องการให้ครูช่วยในภาคเรียนนี้</p>
 </div></div>
 
 <?php if ($readOnly && !isExecutive()): ?>

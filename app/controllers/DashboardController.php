@@ -43,6 +43,11 @@ class DashboardController
         // Get pending followups
         $pendingFollowups = $this->getPendingFollowups($userId, $role, 5);
 
+        // Get per-center progress summary for admins / executives
+        $centerProgress = in_array($role, ['super_admin', 'admin', 'executive'], true)
+            ? $this->getCenterProgress($termId)
+            : [];
+
         // Get academic terms for filter
         $termModel = new AcademicTerm();
         $terms = $termModel->getActiveTerms();
@@ -218,6 +223,43 @@ class DashboardController
         );
         $stmt->execute($params);
         return $stmt->fetchAll();
+    }
+
+    /**
+     * Get visit & survey progress per learning center for district monitoring
+     */
+    private function getCenterProgress(?int $termId): array
+    {
+        if (!$termId) return [];
+        $stmt = $this->pdo->prepare(
+            "SELECT lc.id, lc.center_name,
+                    COUNT(DISTINCT e.student_id) AS total_students,
+                    COUNT(DISTINCT CASE WHEN EXISTS (
+                        SELECT 1 FROM home_visits hv
+                        WHERE hv.enrollment_id = e.id AND hv.status = 'completed'
+                    ) THEN e.student_id END) AS visited,
+                    COUNT(DISTINCT CASE WHEN EXISTS (
+                        SELECT 1 FROM student_surveys ss
+                        WHERE ss.enrollment_id = e.id AND ss.cancelled_at IS NULL
+                    ) THEN e.student_id END) AS surveyed
+             FROM learning_centers lc
+             JOIN enrollments e ON e.learning_center_id = lc.id
+             WHERE e.academic_term_id = ? AND e.enrollment_status = 'active'
+             GROUP BY lc.id, lc.center_name
+             ORDER BY visited DESC, total_students DESC, lc.center_name ASC"
+        );
+        $stmt->execute([$termId]);
+        $rows = $stmt->fetchAll();
+        foreach ($rows as &$row) {
+            $total = (int)$row['total_students'];
+            $visited = (int)$row['visited'];
+            $row['total_students'] = $total;
+            $row['visited'] = $visited;
+            $row['surveyed'] = (int)$row['surveyed'];
+            $row['percent'] = $total > 0 ? round(($visited / $total) * 100, 1) : 0;
+        }
+        unset($row);
+        return $rows;
     }
 
     /**

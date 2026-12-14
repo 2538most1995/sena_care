@@ -37,7 +37,7 @@
             </div>
             <div class="col-12 col-md-3">
                 <label class="form-label small" for="gradSearch">ค้นหา</label>
-                <input class="form-control" type="search" id="gradSearch" name="search" maxlength="100" value="<?= e($filters['search']) ?>" placeholder="ชื่อ นามสกุล หรือรหัสนักศึกษา">
+                <input class="form-control" type="search" id="gradSearch" name="search" maxlength="100" value="<?= e($filters['search']) ?>" placeholder="ชื่อ หรือรหัสนักศึกษา">
             </div>
             <div class="col-6 col-md-2">
                 <label class="form-label small" for="gradTrack">สถานะติดตาม</label>
@@ -47,8 +47,11 @@
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="col-6 col-md-2">
-                <button class="btn btn-primary w-100"><i class="bi bi-funnel me-1"></i>กรอง</button>
+            <div class="col-6 col-md-2 d-flex gap-2">
+                <button class="btn btn-primary flex-grow-1"><i class="bi bi-funnel me-1"></i>กรอง</button>
+                <?php if ($filters['search'] !== '' || !empty($filters['center_id']) || $filters['tracking_status'] !== ''): ?>
+                <a class="btn btn-outline-secondary" href="<?= e(url('graduates')) ?>" title="ล้างตัวกรอง" aria-label="ล้างตัวกรอง"><i class="bi bi-arrow-counterclockwise"></i></a>
+                <?php endif; ?>
             </div>
         </div>
     </form>

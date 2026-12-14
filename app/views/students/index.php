@@ -86,9 +86,9 @@ $totalPages = $studentsData['total_pages'] ?? 1;
                 </div>
 
                 <div class="col-12 col-lg-1 d-flex align-items-end gap-2">
-                    <button type="submit" class="btn btn-primary w-100"><i class="bi bi-filter"></i> กรอง</button>
+                    <button type="submit" class="btn btn-primary w-100"><i class="bi bi-funnel me-1"></i>กรอง</button>
                     <?php if (!empty(array_filter($filters))): ?>
-                        <a href="<?= $baseUrl ?>/students" class="btn btn-outline-secondary" title="ล้างตัวกรอง"><i class="bi bi-arrow-counterclockwise"></i></a>
+                        <a href="<?= $baseUrl ?>/students" class="btn btn-outline-secondary" title="ล้างตัวกรอง" aria-label="ล้างตัวกรอง"><i class="bi bi-arrow-counterclockwise"></i></a>
                     <?php endif; ?>
                 </div>
             </form>
@@ -123,14 +123,15 @@ $totalPages = $studentsData['total_pages'] ?? 1;
                                 <td class="ps-4">
                                     <div class="d-flex align-items-center gap-3">
                                         <div class="avatar avatar-md bg-primary-subtle text-primary fw-bold">
-                                            <?= mb_substr($s['firstname'], 0, 1) ?>
+                                            <?= e(avatarInitial($s['firstname'] ?? '', $s['prefix'] ?? '')) ?>
                                         </div>
                                         <div>
                                             <a href="<?= $baseUrl ?>/students/<?= $s['id'] ?>" class="fw-bold text-dark text-decoration-none">
                                                 <?= e($s['prefix'] . $s['firstname'] . ' ' . $s['lastname']) ?>
                                             </a>
                                             <div class="small text-muted"><?= e(educationLevelName($s['education_level'])) ?></div>
-                                            <div class="small text-muted"><i class="bi bi-telephone me-1"></i><span data-student-phone-url="<?= e(url('api/students/' . (int)$s['id'] . '/phone?term_id=' . (int)$filters['term_id'])) ?>" aria-live="polite"><?= e(formatPhone($s['phone'])) ?></span></div>
+                                            <?php $telHref = phoneTelHref($s['phone'] ?? ''); ?>
+                                            <div class="small text-muted"><i class="bi bi-telephone me-1"></i><span data-student-phone-url="<?= e(url('api/students/' . (int)$s['id'] . '/phone?term_id=' . (int)$filters['term_id'])) ?>" aria-live="polite"><?php if ($telHref): ?><a href="<?= e($telHref) ?>" class="phone-link"><?= e(formatPhone($s['phone'])) ?></a><?php else: ?><?= e(formatPhone($s['phone'])) ?><?php endif; ?></span></div>
                                         </div>
                                     </div>
                                 </td>

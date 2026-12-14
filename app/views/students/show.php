@@ -2,6 +2,7 @@
 if (!defined('APP_ROOT')) die();
 $baseUrl = rtrim((require APP_ROOT . '/app/config/config.php')['app_url'], '/');
 $navigationUrl = googleMapsUrl($address['latitude'] ?? null, $address['longitude'] ?? null);
+$studentPhoneHref = phoneTelHref($student['phone'] ?? '');
 ?>
 <div class="container-fluid px-3 px-md-4 py-3">
 
@@ -18,7 +19,7 @@ $navigationUrl = googleMapsUrl($address['latitude'] ?? null, $address['longitude
             <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-4">
                 <div class="d-flex align-items-center gap-3">
                     <div class="avatar avatar-xl bg-primary-subtle text-primary fw-bold fs-2 rounded-circle">
-                        <?= mb_substr($student['firstname'], 0, 1) ?>
+                        <?= e(avatarInitial($student['firstname'] ?? '', $student['prefix'] ?? '')) ?>
                     </div>
                     <div>
                         <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
@@ -28,15 +29,22 @@ $navigationUrl = googleMapsUrl($address['latitude'] ?? null, $address['longitude
                         </div>
                         <div class="text-muted small d-flex flex-wrap gap-3">
                             <span><i class="bi bi-card-heading text-primary me-1"></i> รหัสนักศึกษา: <strong><?= e($student['student_code']) ?></strong></span>
-                            <span><i class="bi bi-telephone text-primary me-1"></i> เบอร์โทร: <?= e(formatPhone($student['phone'] ?? '')) ?></span>
+                            <span>
+                                <i class="bi bi-telephone text-primary me-1"></i> เบอร์โทร:
+                                <?php if ($studentPhoneHref): ?>
+                                    <a href="<?= e($studentPhoneHref) ?>" class="phone-link fw-semibold"><?= e(formatPhone($student['phone'] ?? '')) ?></a>
+                                <?php else: ?>
+                                    <?= e(formatPhone($student['phone'] ?? '')) ?>
+                                <?php endif; ?>
+                            </span>
                             <span><i class="bi bi-building text-primary me-1"></i> <?= e($student['center_name'] ?? 'ไม่ระบุ ศกร.') ?></span>
                         </div>
                     </div>
                 </div>
 
-                <div class="d-flex flex-wrap gap-2">
+                <div class="d-flex flex-wrap gap-2 student-header-actions">
                     <?php if (canCreateVisitForCenter((int)($student['learning_center_id'] ?? 0))): ?>
-                    <a href="<?= $baseUrl ?>/visits/create/<?= $student['id'] ?>" class="btn btn-success">
+                    <a href="<?= $baseUrl ?>/visits/create/<?= $student['id'] ?>" class="btn btn-primary">
                         <i class="bi bi-house-heart-fill me-1"></i> บันทึกเยี่ยมบ้าน
                     </a>
                     <?php endif; ?>
@@ -47,7 +55,7 @@ $navigationUrl = googleMapsUrl($address['latitude'] ?? null, $address['longitude
                     <?php endif; ?>
                     <?php if ($navigationUrl !== null): ?>
                     <a href="<?= e($navigationUrl) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary">
-                        <i class="bi bi-navigation-fill me-1"></i> นำทาง GPS
+                        <i class="bi bi-sign-turn-right-fill me-1"></i> นำทาง GPS
                     </a>
                     <?php endif; ?>
                 </div>
@@ -127,11 +135,18 @@ $navigationUrl = googleMapsUrl($address['latitude'] ?? null, $address['longitude
                             <?php if (empty($contacts)): ?>
                                 <p class="text-muted small mb-0">ยังไม่มีข้อมูลผู้ปกครอง</p>
                             <?php else: ?>
-                                <?php foreach ($contacts as $cnt): ?>
+                                <?php foreach ($contacts as $cnt): $cntPhoneHref = phoneTelHref($cnt['phone'] ?? ''); ?>
                                     <div class="p-3 bg-light rounded-3 mb-2">
                                         <div class="fw-bold text-dark"><?= e($cnt['name']) ?> (<?= e($cnt['relationship']) ?>)</div>
                                         <div class="small text-muted">
-                                            <span><i class="bi bi-telephone me-1"></i><?= e(formatPhone($cnt['phone'])) ?></span>
+                                            <span>
+                                                <i class="bi bi-telephone me-1"></i>
+                                                <?php if ($cntPhoneHref): ?>
+                                                    <a href="<?= e($cntPhoneHref) ?>" class="phone-link"><?= e(formatPhone($cnt['phone'])) ?></a>
+                                                <?php else: ?>
+                                                    <?= e(formatPhone($cnt['phone'])) ?>
+                                                <?php endif; ?>
+                                            </span>
                                             <?php if (!empty($cnt['occupation'])): ?>
                                                 <span class="ms-3"><i class="bi bi-briefcase me-1"></i><?= e($cnt['occupation']) ?></span>
                                             <?php endif; ?>
@@ -212,9 +227,9 @@ $navigationUrl = googleMapsUrl($address['latitude'] ?? null, $address['longitude
                                             <?= riskBadge($v['risk_level']) ?>
                                         </div>
                                         <p class="small text-secondary mb-3"><?= e(truncate($v['summary'] ?: 'ไม่มีบันทึกสรุป', 120)) ?></p>
-                                        <div class="mt-auto d-flex justify-content-between align-items-center">
-                                            <span class="badge bg-white text-dark border"><?= e($v['visit_type'] === 'home_visit' ? 'เยี่ยมที่บ้าน' : $v['visit_type']) ?></span>
-                                            <div class="d-flex gap-1">
+                                        <div class="mt-auto d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                            <span class="badge bg-white text-dark border"><?= e(visitTypeName($v['visit_type'])) ?></span>
+                                            <div class="d-flex flex-wrap gap-1">
                                                 <?php if (hasRole('super_admin', 'admin', 'teacher')): ?>
                                                 <a href="<?= $baseUrl ?>/visits/<?= $v['id'] ?>/edit" class="btn btn-sm btn-outline-warning text-dark" title="แก้ไขบันทึก">
                                                     <i class="bi bi-pencil-square me-1"></i> แก้ไข

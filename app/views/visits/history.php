@@ -106,7 +106,7 @@ $totalPages = $visitsData['total_pages'] ?? 1;
                                 </td>
                                 <td><small><?= e($v['center_name'] ?: '-') ?></small></td>
                                 <td><small><?= e($v['group_teacher_name'] ?: 'ยังไม่ระบุครูประจำกลุ่ม') ?></small></td>
-                                <td><span class="badge bg-light text-dark border"><?= e($v['visit_type'] === 'home_visit' ? 'เยี่ยมที่บ้าน' : $v['visit_type']) ?></span></td>
+                                <td><span class="badge bg-light text-dark border"><?= e(visitTypeName($v['visit_type'])) ?></span></td>
                                 <td class="text-center"><?= riskBadge($v['risk_level']) ?></td>
                                 <td class="text-center"><?= statusBadge($v['status'], 'visit') ?></td>
                                 <td class="text-center">

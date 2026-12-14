@@ -21,13 +21,13 @@ $draft = $_SESSION['visit_draft'][(int)$student['enrollment_id']] ?? [];
                 <div class="opacity-75 small">
                     <span class="me-3"><i class="bi bi-card-heading me-1"></i> รหัสนักศึกษา: <?= e($student['student_code']) ?> · ภาคเรียน <?= e($student['term_name']) ?></span>
                     <span class="me-3"><i class="bi bi-mortarboard me-1"></i> <?= e(educationLevelName($student['education_level'] ?? '')) ?></span>
-                    <span><i class="bi bi-geo-alt me-1"></i> บ้านเลขที่ <?= e($student['house_no'] ?? '-') ?> ต.<?= e($student['subdistrict'] ?? '-') ?></span>
+                    <span><i class="bi bi-geo-alt me-1"></i> บ้านเลขที่ <?= e(trim((string)($student['house_no'] ?? '')) ?: '-') ?> ต.<?= e(trim((string)($student['subdistrict'] ?? '')) ?: '-') ?></span>
                 </div>
             </div>
             <div>
                 <?php if ($navigationUrl !== null): ?>
                 <a href="<?= e($navigationUrl) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-light text-primary fw-medium">
-                    <i class="bi bi-navigation-fill me-1"></i> นำทาง GPS
+                    <i class="bi bi-sign-turn-right-fill me-1"></i> นำทาง GPS
                 </a>
                 <?php endif; ?>
             </div>
@@ -64,12 +64,12 @@ $draft = $_SESSION['visit_draft'][(int)$student['enrollment_id']] ?? [];
 
                         <div class="row g-2 mb-3">
                             <div class="col-6">
-                                <label class="form-label small text-muted" for="checkinLat">ละติจูดที่เช็คอิน</label>
-                                <input type="number" step="any" name="checkin_latitude" id="checkinLat" class="form-control form-control-sm" readonly placeholder="รอเช็คอิน...">
+                                <label class="form-label small text-muted" for="checkinLat">ละติจูด</label>
+                                <input type="text" inputmode="decimal" name="checkin_latitude" id="checkinLat" class="form-control form-control-sm coord-input" readonly placeholder="รอเช็คอิน">
                             </div>
                             <div class="col-6">
-                                <label class="form-label small text-muted" for="checkinLng">ลองจิจูดที่เช็คอิน</label>
-                                <input type="number" step="any" name="checkin_longitude" id="checkinLng" class="form-control form-control-sm" readonly placeholder="รอเช็คอิน...">
+                                <label class="form-label small text-muted" for="checkinLng">ลองจิจูด</label>
+                                <input type="text" inputmode="decimal" name="checkin_longitude" id="checkinLng" class="form-control form-control-sm coord-input" readonly placeholder="รอเช็คอิน">
                             </div>
                         </div>
 
@@ -175,7 +175,7 @@ $draft = $_SESSION['visit_draft'][(int)$student['enrollment_id']] ?? [];
 
                         <div class="d-flex justify-content-end gap-2 visit-actions">
                             <a href="<?= $baseUrl ?>/students/<?= $student['id'] ?>" class="btn btn-outline-secondary px-4">ยกเลิก</a>
-                            <button type="submit" class="btn btn-success px-5 fw-bold">
+                            <button type="submit" class="btn btn-primary px-5 fw-semibold">
                                 <i class="bi bi-check2-circle me-1"></i> บันทึกผลการเยี่ยมบ้าน
                             </button>
                         </div>

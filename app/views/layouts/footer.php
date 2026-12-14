@@ -55,11 +55,25 @@ $currentPage = $currentPage ?? '';
                     </a>
                 </div>
                 <div class="col-4 text-center">
-                    <a href="<?= $baseUrl ?>/reports/teachers" class="more-menu-item">
-                        <div class="more-icon bg-info-subtle"><i class="bi bi-bar-chart-line text-info"></i></div>
-                        <small>รายงาน PDF</small>
+                    <a href="<?= $baseUrl ?>/followups" class="more-menu-item">
+                        <div class="more-icon bg-warning-subtle"><i class="bi bi-clipboard2-check text-warning"></i></div>
+                        <small>ติดตามช่วยเหลือ</small>
                     </a>
                 </div>
+                <div class="col-4 text-center">
+                    <a href="<?= $baseUrl ?>/reports/teachers" class="more-menu-item">
+                        <div class="more-icon bg-info-subtle"><i class="bi bi-file-earmark-pdf text-info"></i></div>
+                        <small>รายงานรายครู</small>
+                    </a>
+                </div>
+                <?php if (hasRole('super_admin', 'admin', 'executive')): ?>
+                <div class="col-4 text-center">
+                    <a href="<?= $baseUrl ?>/reports" class="more-menu-item">
+                        <div class="more-icon bg-primary-subtle"><i class="bi bi-bar-chart-line text-primary"></i></div>
+                        <small>รายงานสถิติ</small>
+                    </a>
+                </div>
+                <?php endif; ?>
                 <?php if (isAdmin()): ?>
                 <div class="col-4 text-center">
                     <a href="<?= $baseUrl ?>/terms" class="more-menu-item">
@@ -77,6 +91,20 @@ $currentPage = $currentPage ?? '';
                     <a href="<?= $baseUrl ?>/users" class="more-menu-item">
                         <div class="more-icon bg-danger-subtle"><i class="bi bi-person-gear text-danger"></i></div>
                         <small>ผู้ใช้งาน</small>
+                    </a>
+                </div>
+                <?php endif; ?>
+                <?php if (isSuperAdmin()): ?>
+                <div class="col-4 text-center">
+                    <a href="<?= $baseUrl ?>/integrations/sdl" class="more-menu-item">
+                        <div class="more-icon bg-info-subtle"><i class="bi bi-arrow-repeat text-info"></i></div>
+                        <small>เชื่อม SDL</small>
+                    </a>
+                </div>
+                <div class="col-4 text-center">
+                    <a href="<?= $baseUrl ?>/settings" class="more-menu-item">
+                        <div class="more-icon bg-secondary-subtle"><i class="bi bi-gear-fill text-secondary"></i></div>
+                        <small>ตั้งค่าระบบ</small>
                     </a>
                 </div>
                 <?php endif; ?>

@@ -329,7 +329,7 @@ a:hover {
 .sidebar-nav {
     flex: 1;
     overflow-y: auto;
-    padding: 0.85rem 0.65rem;
+    padding: 0.65rem 0.65rem;
 }
 
 .nav-list {
@@ -340,20 +340,20 @@ a:hover {
 
 .nav-item {
     list-style: none !important;
-    margin-bottom: 2px;
+    margin-bottom: 1px;
 }
 
 .sidebar-nav .nav-link {
     position: relative;
     display: flex;
     align-items: center;
-    gap: 0.85rem;
-    padding: 0.6rem 0.9rem;
+    gap: 0.78rem;
+    padding: 0.5rem 0.85rem;
     color: var(--text-body);
     text-decoration: none;
     border-radius: 10px;
     font-weight: 500;
-    font-size: 0.92rem;
+    font-size: 0.9rem;
     transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
 }
 
@@ -404,14 +404,14 @@ a:hover {
     font-weight: 700;
     letter-spacing: 0.06em;
     color: var(--text-faint);
-    padding: 1rem 0.9rem 0.4rem;
+    padding: 0.65rem 0.85rem 0.25rem;
 }
 
 .nav-divider {
     list-style: none !important;
     height: 1px;
     background-color: var(--border);
-    margin: 0.5rem 0.75rem;
+    margin: 0.35rem 0.75rem;
 }
 
 .sidebar-footer {
@@ -1078,6 +1078,10 @@ a:hover {
     --bs-btn-disabled-color: var(--tone-ink);
     --bs-btn-disabled-bg: var(--tone);
     --bs-btn-disabled-border-color: var(--tone);
+    font-weight: 600;
+}
+.btn-success {
+    --bs-btn-border-color: #5b8c72;
 }
 .btn-outline-success, .btn-outline-warning, .btn-outline-danger, .btn-outline-info {
     --bs-btn-color: var(--tone-text);
@@ -1152,10 +1156,35 @@ a:hover {
 .form-control, .form-select {
     border-radius: 10px;
     border-color: var(--border-strong);
-    padding: 0.55rem 0.85rem;
     font-size: 0.93rem;
     background-color: var(--surface);
     transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+
+.form-control {
+    padding: 0.55rem 0.85rem;
+}
+
+.form-control.form-control-sm {
+    padding: 0.38rem 0.72rem;
+    font-size: 0.85rem;
+}
+
+.form-select {
+    padding: 0.55rem 2.25rem 0.55rem 0.85rem;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background-position: right 0.75rem center;
+}
+
+.form-select.form-select-sm {
+    padding: 0.38rem 2rem 0.38rem 0.75rem;
+    font-size: 0.85rem;
+    background-position: right 0.65rem center;
 }
 
 .form-control:focus, .form-select:focus {
@@ -2067,11 +2096,21 @@ body.lightbox-open {
    ============================================================ */
 .graduate-summary-row {
     display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(8rem, 1fr);
-    overflow-x: auto;
-    scrollbar-width: thin;
-    padding: 0.25rem 0.125rem 0.5rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+    padding: 0.125rem 0;
+}
+
+@media (min-width: 576px) {
+    .graduate-summary-row {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 1200px) {
+    .graduate-summary-row {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
 }
 
 .graduate-summary-row:focus-visible {
@@ -2497,5 +2536,324 @@ body.lightbox-open {
 
     .tracking-form-actions > .btn {
         width: 100%;
+    }
+}
+
+/* ============================================================
+   18. Minimal Modern Polish — Interactive Cards, Command Search,
+       Center Progress, Tables & Field UX
+   ============================================================ */
+
+/* Subtle crisp hairline on white cards for calm, modern depth */
+.card.shadow-sm,
+.dashboard-card,
+.stat-card {
+    border: 1px solid var(--border) !important;
+}
+
+/* Term pill selector on dashboard header */
+.term-pill-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    padding: 0.2rem 0.35rem 0.2rem 0.85rem;
+    box-shadow: var(--shadow-card);
+    transition: border-color 0.18s var(--ease), box-shadow 0.18s var(--ease);
+}
+
+.term-pill-wrap:focus-within {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px rgba(4, 57, 94, 0.12);
+}
+
+.term-pill-select {
+    border: 0 !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+    font-weight: 600;
+    color: var(--primary-ink);
+    width: auto;
+    min-width: 8.5rem;
+    padding: 0.3rem 1.85rem 0.3rem 0.2rem !important;
+    cursor: pointer;
+}
+
+/* Clickable KPI stat cards on dashboard */
+a.stat-card-link {
+    text-decoration: none;
+    color: inherit;
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out), border-color 0.2s var(--ease);
+}
+
+a.stat-card-link:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-card-hover);
+    border-color: var(--bs-primary-border-subtle) !important;
+    color: inherit;
+}
+
+a.stat-card-link:active {
+    transform: translateY(0) scale(0.99);
+}
+
+a.stat-card-link:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+/* Per-center visit progress grid on dashboard */
+.center-progress-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 0.85rem;
+}
+
+.center-progress-item {
+    display: block;
+    padding: 0.85rem 1rem;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface-muted);
+    text-decoration: none;
+    color: inherit;
+    transition: background-color 0.18s var(--ease), border-color 0.18s var(--ease), transform 0.18s var(--ease-out);
+}
+
+.center-progress-item:hover {
+    background: var(--primary-soft);
+    border-color: var(--bs-primary-border-subtle);
+    transform: translateY(-1px);
+    color: inherit;
+}
+
+.center-progress-name {
+    font-weight: 600;
+    font-size: 0.88rem;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.center-progress-pct {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--primary-ink);
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+}
+
+/* Clickable recent visit rows */
+.clickable-row {
+    cursor: pointer;
+    transition: background-color 0.15s var(--ease);
+}
+
+.recent-visits-table .avatar-sm {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    background: var(--primary-subtle);
+    color: var(--primary-ink);
+    font-weight: 700;
+    font-size: 0.85rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.recent-visits-table .avatar-sm img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Topbar global search pill & command palette modal */
+.global-search-trigger {
+    width: auto !important;
+    padding-inline: 0.65rem;
+    border-radius: 999px !important;
+    gap: 0.25rem;
+}
+
+@media (min-width: 1200px) {
+    .global-search-trigger {
+        background: var(--surface-muted);
+        border: 1px solid var(--border);
+        padding-inline: 0.85rem;
+    }
+    .global-search-trigger:hover {
+        background: var(--primary-soft);
+        border-color: var(--bs-primary-border-subtle);
+    }
+}
+
+.search-kbd {
+    font-size: 0.72rem;
+    font-family: inherit;
+    font-weight: 600;
+    padding: 0.1rem 0.42rem;
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--text-muted);
+    border: 1px solid var(--border-strong);
+}
+
+.search-modal-dialog {
+    max-width: 560px;
+}
+
+.search-modal-content {
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+    box-shadow: 0 20px 50px rgba(3, 29, 68, 0.14);
+}
+
+.search-modal-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.35rem 0.25rem 0.65rem;
+    border-radius: 12px;
+    background: var(--surface-muted);
+    border: 1px solid var(--border-strong);
+    transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+
+.search-modal-bar:focus-within {
+    background: var(--surface);
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px rgba(4, 57, 94, 0.12);
+}
+
+.search-modal-icon {
+    color: var(--text-muted);
+    font-size: 1rem;
+    flex-shrink: 0;
+}
+
+.search-modal-hint {
+    margin-top: 0.65rem;
+    padding-inline: 0.35rem;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+.search-results-list {
+    margin-top: 0.75rem;
+    max-height: 360px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.search-result-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.65rem 0.75rem;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    background: var(--surface-muted);
+    transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+
+.search-result-item:hover {
+    background: var(--primary-soft);
+    border-color: var(--bs-primary-border-subtle);
+}
+
+.search-result-main {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+    flex: 1 1 auto;
+    text-decoration: none;
+    color: inherit;
+}
+
+.search-result-main:hover {
+    color: inherit;
+}
+
+.search-result-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-shrink: 0;
+}
+
+/* Users table neat sizing & Thai wrapping */
+.users-table {
+    min-width: 760px;
+    font-size: 0.9rem;
+}
+
+.users-table .user-fullname {
+    white-space: nowrap;
+}
+
+.users-table .user-code {
+    font-size: 0.82rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 6px;
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    color: var(--primary-ink);
+    white-space: nowrap;
+}
+
+@media (max-width: 767.98px) {
+    .users-table .user-fullname {
+        white-space: normal;
+    }
+    .student-header-actions {
+        width: 100%;
+    }
+    .student-header-actions .btn {
+        flex: 1 1 auto;
+    }
+}
+
+/* Clickable telephone links & coordinate inputs */
+.phone-link {
+    color: var(--primary-ink);
+    text-decoration: none;
+    font-variant-numeric: tabular-nums;
+}
+
+.phone-link:hover {
+    text-decoration: underline;
+    color: var(--primary-hover);
+}
+
+.coord-input {
+    font-variant-numeric: tabular-nums;
+    background-color: var(--surface-muted) !important;
+    color: var(--text-body);
+}
+
+/* Subtle button tactile feedback per SKILL.md */
+.btn:active:not(:disabled) {
+    transform: translateY(1px) scale(0.99);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    a.stat-card-link,
+    .center-progress-item,
+    .search-result-item,
+    .term-pill-wrap,
+    .btn {
+        transition: none !important;
+        transform: none !important;
     }
 }

@@ -8,14 +8,17 @@ $baseUrl = rtrim((require APP_ROOT . '/app/config/config.php')['app_url'], '/');
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
         <div>
             <h4 class="fw-bold mb-1"><i class="bi bi-geo-alt-fill text-danger me-2"></i>แผนที่บ้านผู้เรียน</h4>
-            <p class="text-muted small mb-0">แสดงตำแหน่งบ้านผู้เรียนทั้งหมดบนแผนที่ Leaflet พร้อมระบบกรองและนำทาง</p>
+            <p class="text-muted small mb-0">แสดงตำแหน่งบ้านผู้เรียนทั้งหมดบนแผนที่ พร้อมตัวกรองและปุ่มนำทาง</p>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2">
             <button type="button" class="btn btn-outline-secondary" id="btnToggleMapHeight" title="ปรับขนาดแผนที่ (ย่อ/ขยาย)">
                 <i class="bi bi-arrows-angle-expand me-1" id="btnToggleMapIcon"></i> <span id="btnToggleMapText">ขยาย</span>
             </button>
             <button type="button" class="btn btn-outline-primary" id="btnLocateMe">
-                <i class="bi bi-crosshair me-1"></i> ตำแหน่งปัจจุบันของฉัน
+                <i class="bi bi-crosshair me-1"></i> ตำแหน่งของฉัน
+            </button>
+            <button type="button" class="btn btn-primary" id="btnNearbyUnvisited">
+                <i class="bi bi-radar me-1"></i> ยังไม่เยี่ยมใกล้ฉัน
             </button>
         </div>
     </div>
@@ -131,6 +134,31 @@ document.addEventListener('DOMContentLoaded', function() {
 
     let markersLayer = L.layerGroup().addTo(map);
     let userLocationMarker = null;
+    let lastLoadedStudents = [];
+
+    function escHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, ch => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
+    }
+
+    function formatAddressLine(s) {
+        const parts = [];
+        const houseNo = (s.house_no || '').trim();
+        const subdistrict = (s.subdistrict || '').trim();
+        if (houseNo && houseNo !== '-') parts.push('บ้านเลขที่ ' + houseNo);
+        if (subdistrict && subdistrict !== '-') parts.push('ต.' + subdistrict);
+        return parts.length ? parts.join(' ') : 'ยังไม่ระบุที่อยู่';
+    }
+
+    function formatPhoneHtml(raw) {
+        const clean = String(raw || '').trim();
+        const digits = clean.replace(/[^0-9]/g, '');
+        if (digits.length >= 9 && digits.length <= 15) {
+            return `<a href="tel:${escHtml(digits)}" class="phone-link">${escHtml(clean)}</a>`;
+        }
+        return clean ? escHtml(clean) : '-';
+    }
 
     const mapTheme = getComputedStyle(document.documentElement);
     const mapColor = token => mapTheme.getPropertyValue(token).trim();
@@ -176,6 +204,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const res = await apiFetch('<?= $baseUrl ?>/api/map/students?' + params.toString());
             if (res.success && res.data) {
                 const students = res.data;
+                lastLoadedStudents = students;
                 document.getElementById('markerCountText').innerText = `พบ ${students.length} หลังคาเรือน`;
 
                 const latLngs = [];
@@ -200,23 +229,23 @@ document.addEventListener('DOMContentLoaded', function() {
 
                     const popupContent = `
                         <div style="min-width: 220px;">
-                            <div class="fw-bold fs-6 mb-1 text-dark">${s.prefix || ''}${s.firstname} ${s.lastname}</div>
-                            <div class="small text-muted mb-2"><i class="bi bi-card-heading me-1"></i> ${s.student_code}</div>
-                            <div class="small mb-1"><i class="bi bi-geo-alt me-1 text-danger"></i> บ้านเลขที่ ${s.house_no || '-'} ต.${s.subdistrict || '-'}</div>
-                            <div class="small mb-2"><i class="bi bi-telephone me-1 text-primary"></i> ${s.phone || '-'}</div>
-                            <div class="d-flex gap-1 mb-2">
+                            <div class="fw-bold fs-6 mb-1 text-dark">${escHtml((s.prefix || '') + (s.firstname || '') + ' ' + (s.lastname || ''))}</div>
+                            <div class="small text-muted mb-2"><i class="bi bi-card-heading me-1"></i> ${escHtml(s.student_code)}</div>
+                            <div class="small mb-1"><i class="bi bi-geo-alt me-1 text-danger"></i> ${escHtml(formatAddressLine(s))}</div>
+                            <div class="small mb-2"><i class="bi bi-telephone me-1 text-primary"></i> ${formatPhoneHtml(s.phone)}</div>
+                            <div class="d-flex flex-wrap gap-1 mb-2">
                                 <span class="badge ${s.visit_count > 0 ? 'bg-success' : 'bg-secondary'}">${s.visit_count > 0 ? 'เยี่ยมแล้ว' : 'ยังไม่เยี่ยม'}</span>
                                 <span class="badge rounded-pill ${riskBadge.className}">${riskBadge.label}</span>
                             </div>
                             <div class="d-flex flex-column gap-1 mt-2 pt-2 border-top">
-                                <a href="<?= $baseUrl ?>/students/${s.id}" class="btn btn-xs btn-outline-primary w-100" style="padding: 2px 8px; font-size: 0.8rem;">
+                                <a href="<?= $baseUrl ?>/students/${Number(s.id)}" class="btn btn-xs btn-outline-primary w-100" style="padding: 4px 8px; font-size: 0.82rem;">
                                     <i class="bi bi-person me-1"></i> ดูข้อมูลผู้เรียน
                                 </a>
-                                <a href="<?= $baseUrl ?>/visits/create/${s.id}" class="btn btn-xs btn-success w-100" style="padding: 2px 8px; font-size: 0.8rem;">
+                                <a href="<?= $baseUrl ?>/visits/create/${Number(s.id)}" class="btn btn-xs btn-primary w-100" style="padding: 4px 8px; font-size: 0.82rem;">
                                     <i class="bi bi-house-heart me-1"></i> บันทึกเยี่ยมบ้าน
                                 </a>
-                                ${s.navigation_url ? `<a href="${s.navigation_url}" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-outline-secondary w-100" style="padding: 2px 8px; font-size: 0.8rem;">
-                                    <i class="bi bi-navigation me-1"></i> นำทาง Google Maps
+                                ${s.navigation_url ? `<a href="${escHtml(s.navigation_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-outline-secondary w-100" style="padding: 4px 8px; font-size: 0.82rem;">
+                                    <i class="bi bi-sign-turn-right-fill me-1"></i> นำทาง Google Maps
                                 </a>` : ''}
                             </div>
                         </div>
@@ -240,25 +269,60 @@ document.addEventListener('DOMContentLoaded', function() {
     // Apply Filter Button
     document.getElementById('btnApplyFilter').addEventListener('click', loadMarkers);
 
+    async function showUserLocation() {
+        const pos = await getCurrentPosition();
+        if (userLocationMarker) {
+            userLocationMarker.setLatLng([pos.latitude, pos.longitude]);
+        } else {
+            userLocationMarker = L.circleMarker([pos.latitude, pos.longitude], {
+                radius: 9,
+                fillColor: mapColor('--primary-color'),
+                color: '#ffffff',
+                weight: 3,
+                opacity: 1,
+                fillOpacity: 0.9
+            }).bindPopup('<strong>ตำแหน่งปัจจุบันของคุณ</strong>').addTo(map);
+        }
+        return pos;
+    }
+
     // Locate Me Button
     document.getElementById('btnLocateMe').addEventListener('click', async function() {
         try {
-            const pos = await getCurrentPosition();
+            const pos = await showUserLocation();
             map.setView([pos.latitude, pos.longitude], 16);
-
-            if (userLocationMarker) {
-                userLocationMarker.setLatLng([pos.latitude, pos.longitude]);
-            } else {
-                userLocationMarker = L.circleMarker([pos.latitude, pos.longitude], {
-                    radius: 9,
-                    fillColor: mapColor('--primary-color'),
-                    color: '#ffffff',
-                    weight: 3,
-                    opacity: 1,
-                    fillOpacity: 0.9
-                }).bindPopup('<strong>ตำแหน่งปัจจุบันของคุณ</strong>').addTo(map);
-            }
             showToast('info', 'ระบุตำแหน่งปัจจุบันของคุณเรียบร้อย');
+        } catch (err) {
+            showToast('danger', err.message);
+        }
+    });
+
+    // Nearby Unvisited Quick Focus
+    document.getElementById('btnNearbyUnvisited')?.addEventListener('click', async function() {
+        try {
+            const pos = await showUserLocation();
+            document.getElementById('filterVisitStatus').value = 'not_visited';
+            await loadMarkers();
+            let nearest = null;
+            let bestDist = Infinity;
+            lastLoadedStudents.forEach(s => {
+                const lat = parseFloat(s.latitude);
+                const lng = parseFloat(s.longitude);
+                if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+                const d = calculateDistance(pos.latitude, pos.longitude, lat, lng);
+                if (d < bestDist) {
+                    bestDist = d;
+                    nearest = { s, lat, lng };
+                }
+            });
+            if (nearest) {
+                map.fitBounds([[pos.latitude, pos.longitude], [nearest.lat, nearest.lng]], { padding: [60, 60], maxZoom: 15 });
+                const km = bestDist >= 1000 ? (bestDist / 1000).toFixed(1) + ' กม.' : bestDist + ' ม.';
+                showToast('success', `ผู้เรียนที่ยังไม่เยี่ยมใกล้สุด: ${(nearest.s.prefix || '') + nearest.s.firstname} (ห่างประมาณ ${km})`);
+            } else {
+                map.setView([pos.latitude, pos.longitude], 14);
+                showToast('info', 'ไม่พบพิกัดบ้านผู้เรียนที่ยังไม่เยี่ยมตามเงื่อนไขที่เลือก');
+            }
         } catch (err) {
             showToast('danger', err.message);
         }

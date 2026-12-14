@@ -18,6 +18,8 @@ document.addEventListener('DOMContentLoaded', function () {
     initStudentPhones();
     initVisitRoundSelection();
     initVisitForm();
+    initFilterableSelects();
+    initClickableRows();
     document.getElementById('termFilter')?.addEventListener('change', async function () {
         const body = new URLSearchParams({term_id:this.value});
         try {
@@ -32,7 +34,19 @@ document.addEventListener('DOMContentLoaded', function () {
 function initVisitForm() {
     const form = document.querySelector('[data-visit-form]');
     if (!form) return;
-    const draft = JSON.parse(form.dataset.visitDraft);
+    const serverDraft = JSON.parse(form.dataset.visitDraft || '{}');
+    const storageKey = 'sena_visit_draft:' + window.location.pathname;
+    let localDraft = {};
+    if (!Object.keys(serverDraft).length) {
+        try {
+            const raw = localStorage.getItem(storageKey);
+            if (raw) localDraft = JSON.parse(raw) || {};
+        } catch (_) {
+            localDraft = {};
+        }
+    }
+    const draft = Object.keys(serverDraft).length ? serverDraft : localDraft;
+    const restoredFromLocal = !Object.keys(serverDraft).length && Object.keys(localDraft).length > 0;
     const lat = form.elements.namedItem('checkin_latitude');
     const lng = form.elements.namedItem('checkin_longitude');
     const distance = form.elements.namedItem('distance_from_home');
@@ -56,6 +70,42 @@ function initVisitForm() {
         }
     }
     if (Object.keys(draft).length && !draft.followup_required) followup.checked = false;
+    if (restoredFromLocal) {
+        showToast('info', 'กู้คืนข้อความที่พิมพ์ค้างไว้ให้อัตโนมัติ');
+    }
+
+    function saveLocalDraft() {
+        try {
+            const data = { answers: {} };
+            for (const field of form.elements) {
+                if (!field.name || field.type === 'file' || field.name === '_csrf_token' || field.name === 'term_id') continue;
+                const answer = /^answers\[(\d+)\](\[\])?$/.exec(field.name);
+                if (field.type === 'checkbox') {
+                    if (answer && answer[2]) {
+                        if (!Array.isArray(data.answers[answer[1]])) data.answers[answer[1]] = [];
+                        if (field.checked) data.answers[answer[1]].push(field.value);
+                    } else if (answer) {
+                        if (field.checked) data.answers[answer[1]] = field.value;
+                    } else if (field.checked) {
+                        data[field.name] = field.value;
+                    }
+                } else if (field.type === 'radio') {
+                    if (field.checked) {
+                        if (answer) data.answers[answer[1]] = field.value;
+                        else data[field.name] = field.value;
+                    }
+                } else if (answer) {
+                    data.answers[answer[1]] = field.value;
+                } else {
+                    data[field.name] = field.value;
+                }
+            }
+            localStorage.setItem(storageKey, JSON.stringify(data));
+        } catch (_) {}
+    }
+    form.addEventListener('input', saveLocalDraft);
+    form.addEventListener('change', saveLocalDraft);
+
     function toggleFollowup() {
         followupBox.style.display = followup.checked ? '' : 'none';
     }
@@ -77,7 +127,7 @@ function initVisitForm() {
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 attribution: '&copy; OpenStreetMap contributors'
             }).addTo(map);
-            if (home) L.marker(home).bindPopup('บ้านผู้เรียน').addTo(map);
+            if (home) L.marker(home, { icon: createMapMarkerIcon() }).bindPopup('บ้านผู้เรียน').addTo(map);
         }
         if (!point) return;
         if (marker) marker.setLatLng(point);
@@ -148,6 +198,7 @@ function initVisitForm() {
             event.preventDefault();
             return;
         }
+        try { localStorage.removeItem(storageKey); } catch (_) {}
         submit.disabled = true;
         submit.textContent = 'กำลังบันทึก…';
     });
@@ -225,7 +276,20 @@ function initStudentPhones() {
         row.setAttribute('aria-busy', 'true');
         try {
             const result = await apiFetch(row.dataset.studentPhoneUrl, { signal: AbortSignal.timeout(12000) });
-            if (result?.success && typeof result.data?.display === 'string') row.textContent = result.data.display;
+            if (result?.success && typeof result.data?.display === 'string') {
+                const display = result.data.display;
+                const digits = display.replace(/[^0-9]/g, '');
+                row.textContent = '';
+                if (digits.length >= 9 && digits.length <= 15) {
+                    const link = document.createElement('a');
+                    link.href = 'tel:' + digits;
+                    link.className = 'phone-link';
+                    link.textContent = display;
+                    row.appendChild(link);
+                } else {
+                    row.textContent = display;
+                }
+            }
         } finally {
             row.removeAttribute('aria-busy');
             running--;
@@ -353,22 +417,191 @@ function initSidebarToggle() {
 }
 
 /**
- * Global search shortcut (Cmd+K / Ctrl+K)
+ * Global command-palette search (Cmd+K / Ctrl+K + live AJAX results)
  */
 function initGlobalSearchShortcut() {
+    const modalEl = document.getElementById('globalSearchModal');
+    const form = document.getElementById('globalSearchForm');
+    const input = document.getElementById('globalSearchInput');
+    const resultsEl = document.getElementById('searchResults');
+    const hintEl = document.getElementById('searchHint');
+
     window.addEventListener('keydown', function (e) {
-        if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
             e.preventDefault();
-            const modalEl = document.getElementById('globalSearchModal');
-            if (modalEl) {
-                const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-                modal.show();
-                setTimeout(() => {
-                    const input = document.getElementById('globalSearchInput');
-                    if (input) input.focus();
-                }, 300);
+            if (modalEl && window.bootstrap?.Modal) {
+                bootstrap.Modal.getOrCreateInstance(modalEl).show();
             }
         }
+    });
+
+    if (!modalEl || !input || !resultsEl || !form) return;
+
+    modalEl.addEventListener('shown.bs.modal', function () {
+        input.focus();
+        input.select();
+    });
+
+    let timer = null;
+    let controller = null;
+    const apiUrl = form.dataset.searchApi || '';
+
+    function renderResults(items, query) {
+        resultsEl.textContent = '';
+        if (!items.length) {
+            const empty = document.createElement('div');
+            empty.className = 'text-center text-muted small py-3';
+            empty.textContent = `ไม่พบผู้เรียนที่ตรงกับ "${query}"`;
+            resultsEl.appendChild(empty);
+            resultsEl.classList.remove('d-none');
+            return;
+        }
+
+        items.forEach(item => {
+            const row = document.createElement('div');
+            row.className = 'search-result-item';
+
+            const main = document.createElement('a');
+            main.className = 'search-result-main';
+            main.href = item.url;
+
+            const avatar = document.createElement('div');
+            avatar.className = 'avatar avatar-sm bg-primary-subtle text-primary fw-bold flex-shrink-0';
+            avatar.textContent = item.initial || '?';
+
+            const info = document.createElement('div');
+            info.className = 'min-w-0';
+
+            const nameEl = document.createElement('div');
+            nameEl.className = 'fw-semibold text-dark text-truncate';
+            nameEl.textContent = item.full_name;
+
+            const metaEl = document.createElement('div');
+            metaEl.className = 'small text-muted text-truncate';
+            const metaParts = [item.student_code, item.education_level, item.center_name].filter(Boolean);
+            metaEl.textContent = metaParts.join(' · ');
+
+            info.appendChild(nameEl);
+            info.appendChild(metaEl);
+            main.appendChild(avatar);
+            main.appendChild(info);
+
+            const actions = document.createElement('div');
+            actions.className = 'search-result-actions';
+
+            if (item.phone_href) {
+                const callBtn = document.createElement('a');
+                callBtn.href = item.phone_href;
+                callBtn.className = 'btn btn-sm btn-outline-secondary btn-icon';
+                callBtn.title = 'โทร ' + item.phone_display;
+                callBtn.setAttribute('aria-label', 'โทร ' + item.full_name);
+                const icon = document.createElement('i');
+                icon.className = 'bi bi-telephone';
+                callBtn.appendChild(icon);
+                actions.appendChild(callBtn);
+            }
+
+            if (item.can_visit && item.visit_url) {
+                const visitBtn = document.createElement('a');
+                visitBtn.href = item.visit_url;
+                visitBtn.className = 'btn btn-sm btn-outline-primary rounded-pill px-2';
+                visitBtn.title = 'บันทึกเยี่ยมบ้าน';
+                visitBtn.textContent = item.visit_count > 0 ? 'เยี่ยมเพิ่ม' : 'เยี่ยมบ้าน';
+                actions.appendChild(visitBtn);
+            }
+
+            row.appendChild(main);
+            row.appendChild(actions);
+            resultsEl.appendChild(row);
+        });
+
+        resultsEl.classList.remove('d-none');
+    }
+
+    input.addEventListener('input', function () {
+        const q = input.value.trim();
+        clearTimeout(timer);
+        if (controller) controller.abort();
+
+        if (q.length < 2 || !apiUrl) {
+            resultsEl.classList.add('d-none');
+            resultsEl.textContent = '';
+            hintEl?.classList.remove('d-none');
+            return;
+        }
+
+        hintEl?.classList.add('d-none');
+        timer = setTimeout(async () => {
+            controller = new AbortController();
+            try {
+                const res = await apiFetch(apiUrl + '?q=' + encodeURIComponent(q), { signal: controller.signal });
+                if (res?.success && Array.isArray(res.data)) {
+                    renderResults(res.data, q);
+                }
+            } catch (err) {
+                if (err?.name !== 'AbortError') {
+                    resultsEl.classList.add('d-none');
+                }
+            }
+        }, 220);
+    });
+}
+
+/**
+ * Search-filter box linked to a large <select> via data-filter-select="<selectId>"
+ */
+function initFilterableSelects() {
+    document.querySelectorAll('[data-filter-select]').forEach(input => {
+        const select = document.getElementById(input.dataset.filterSelect);
+        if (!select) return;
+        const placeholder = select.options[0] ? { value: select.options[0].value, text: select.options[0].textContent } : null;
+        const allOptions = [...select.options].slice(placeholder ? 1 : 0).map(opt => ({
+            value: opt.value,
+            text: opt.textContent,
+            lower: opt.textContent.toLowerCase(),
+        }));
+        const countEl = document.getElementById('followupStudentCount');
+
+        input.addEventListener('input', () => {
+            const q = input.value.trim().toLowerCase();
+            const currentVal = select.value;
+            const matched = q ? allOptions.filter(o => o.lower.includes(q)) : allOptions;
+
+            select.textContent = '';
+            if (placeholder) {
+                const ph = document.createElement('option');
+                ph.value = placeholder.value;
+                ph.textContent = q
+                    ? (matched.length ? `พบ ${matched.length} คน — กดเพื่อเลือก` : 'ไม่พบผู้เรียนที่ตรงกัน')
+                    : placeholder.text;
+                select.appendChild(ph);
+            }
+            matched.slice(0, 150).forEach(o => {
+                const opt = document.createElement('option');
+                opt.value = o.value;
+                opt.textContent = o.text;
+                if (o.value === currentVal) opt.selected = true;
+                select.appendChild(opt);
+            });
+            if (matched.length === 1) {
+                select.value = matched[0].value;
+            }
+            if (countEl) {
+                countEl.textContent = q ? `แสดงผลที่ตรงกัน ${matched.length.toLocaleString('th-TH')} คน` : '';
+            }
+        });
+    });
+}
+
+/**
+ * Clickable table rows (e.g. dashboard recent visits)
+ */
+function initClickableRows() {
+    document.addEventListener('click', function (e) {
+        const row = e.target.closest('tr[data-row-href]');
+        if (!row) return;
+        if (e.target.closest('a, button, input, select, textarea, form')) return;
+        window.location.href = row.dataset.rowHref;
     });
 }
 

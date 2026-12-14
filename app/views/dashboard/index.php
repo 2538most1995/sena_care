@@ -8,73 +8,77 @@ $baseUrl = rtrim((require APP_ROOT . '/app/config/config.php')['app_url'], '/');
 <div class="container-fluid px-3 px-md-4 py-3 dashboard-page">
 
     <!-- Dashboard Header -->
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
             <h2 class="fw-bold mb-1 d-none d-md-block">
                 <i class="bi bi-grid-1x2-fill text-primary me-2"></i>แดชบอร์ด
             </h2>
-            <p class="text-muted mb-0 small">ภาพรวมระบบ ภาคเรียน <?= e(currentTermName()) ?></p>
+            <p class="text-muted mb-0 small">ภาพรวมการติดตามและเยี่ยมบ้านผู้เรียน ภาคเรียน <?= e(currentTermName()) ?></p>
         </div>
-        <div class="d-flex gap-2 mt-2 mt-md-0">
-            <select class="form-select form-select-sm rounded-pill" id="termFilter" style="width:auto;">
-                <?php foreach ($terms as $t): ?>
-                <option value="<?= $t['id'] ?>" <?= $t['id'] == currentTermId() ? 'selected' : '' ?>>
-                    <?= e($t['term_name']) ?>
-                </option>
-                <?php endforeach; ?>
-            </select>
+        <div class="d-flex align-items-center gap-2">
+            <label for="termFilter" class="visually-hidden">เลือกภาคเรียน</label>
+            <div class="term-pill-wrap">
+                <i class="bi bi-calendar3 text-primary" aria-hidden="true"></i>
+                <select class="form-select form-select-sm term-pill-select" id="termFilter">
+                    <?php foreach ($terms as $t): ?>
+                    <option value="<?= $t['id'] ?>" <?= $t['id'] == currentTermId() ? 'selected' : '' ?>>
+                        ภาคเรียน <?= e($t['term_name']) ?>
+                    </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
         </div>
     </div>
 
-    <!-- Stat Cards -->
+    <!-- Stat Cards (Interactive Drill-down) -->
     <div class="dashboard-metrics mb-4">
         <div class="metric-cell">
-            <div class="stat-card stat-card-primary">
+            <a href="<?= e(url('students')) ?>" class="stat-card stat-card-link stat-card-primary">
                 <div class="stat-icon"><i class="bi bi-people-fill"></i></div>
                 <div class="stat-value" id="statTotal"><?= number_format($stats['total_students']) ?></div>
                 <div class="stat-label">ผู้เรียนทั้งหมด</div>
-            </div>
+            </a>
         </div>
         <div class="metric-cell">
-            <div class="stat-card stat-card-success">
+            <a href="<?= e(url('students?visit_status=visited')) ?>" class="stat-card stat-card-link stat-card-success">
                 <div class="stat-icon"><i class="bi bi-check-circle-fill"></i></div>
                 <div class="stat-value" id="statVisited"><?= number_format($stats['visited']) ?></div>
                 <div class="stat-label">เยี่ยมแล้ว</div>
                 <div class="stat-progress">
-                    <div class="progress" style="height:4px;">
+                    <div class="progress" style="height:5px;">
                         <div class="progress-bar bg-success" style="width:<?= $stats['visit_percent'] ?>%"></div>
                     </div>
-                    <small class="text-muted"><?= $stats['visit_percent'] ?>%</small>
+                    <small class="text-muted fw-semibold"><?= $stats['visit_percent'] ?>%</small>
                 </div>
-            </div>
+            </a>
         </div>
         <div class="metric-cell">
-            <div class="stat-card stat-card-primary">
+            <a href="<?= e(url('surveys?survey_status=surveyed')) ?>" class="stat-card stat-card-link stat-card-primary">
                 <div class="stat-icon"><i class="bi bi-clipboard2-check"></i></div>
                 <div class="stat-value" id="statSurveyed"><?= number_format($stats['surveyed']) ?></div>
                 <div class="stat-label">สำรวจแล้ว</div>
-            </div>
+            </a>
         </div>
         <div class="metric-cell">
-            <div class="stat-card stat-card-danger">
+            <a href="<?= e(url('students?risk_level=high')) ?>" class="stat-card stat-card-link stat-card-danger">
                 <div class="stat-icon"><i class="bi bi-exclamation-triangle-fill"></i></div>
                 <div class="stat-value" id="statRisk"><?= number_format($stats['high_risk']) ?></div>
                 <div class="stat-label">เสี่ยงสูง</div>
-            </div>
+            </a>
         </div>
         <div class="metric-cell">
-            <div class="stat-card stat-card-warning">
+            <a href="<?= e(url('followups')) ?>" class="stat-card stat-card-link stat-card-warning">
                 <div class="stat-icon"><i class="bi bi-clipboard2-check"></i></div>
                 <div class="stat-value" id="statFollowup"><?= number_format($stats['pending_followup']) ?></div>
                 <div class="stat-label">ต้องติดตาม</div>
-            </div>
+            </a>
         </div>
         <div class="metric-cell">
-            <div class="stat-card stat-card-info">
+            <a href="<?= e(url('visits/history')) ?>" class="stat-card stat-card-link stat-card-info">
                 <div class="stat-icon"><i class="bi bi-calendar-event"></i></div>
                 <div class="stat-value" id="statToday"><?= number_format($stats['today_visits']) ?></div>
                 <div class="stat-label">เยี่ยมวันนี้</div>
-            </div>
+            </a>
         </div>
     </div>
 
@@ -221,13 +225,46 @@ $baseUrl = rtrim((require APP_ROOT . '/app/config/config.php')['app_url'], '/');
         </div>
     </div>
 
+    <!-- Per-Center Progress (Admins & Executives) -->
+    <?php if (!empty($centerProgress)): ?>
+    <div class="dashboard-card mb-4">
+        <div class="card-head">
+            <h6 class="fw-semibold mb-0 d-flex align-items-center">
+                <i class="bi bi-building-check me-2 text-primary"></i>ความคืบหน้าการเยี่ยมบ้านแยกตาม ศกร.ตำบล
+            </h6>
+            <a href="<?= e(url('reports')) ?>" class="btn btn-sm btn-outline-primary rounded-pill">
+                <span>ดูรายงานสรุป</span><i class="bi bi-arrow-right-short"></i>
+            </a>
+        </div>
+        <div class="card-body-custom">
+            <div class="center-progress-grid">
+                <?php foreach ($centerProgress as $cp): ?>
+                <a href="<?= e(url('students?center_id=' . (int)$cp['id'] . '&visit_status=not_visited')) ?>" class="center-progress-item" title="คลิกเพื่อดูผู้เรียนที่ยังไม่เยี่ยมในกลุ่มนี้">
+                    <div class="d-flex justify-content-between align-items-baseline gap-2 mb-1">
+                        <span class="center-progress-name"><?= e($cp['center_name']) ?></span>
+                        <span class="center-progress-pct"><?= $cp['percent'] ?>%</span>
+                    </div>
+                    <div class="progress mb-1" style="height:6px;">
+                        <div class="progress-bar bg-success" style="width:<?= min(100, (float)$cp['percent']) ?>%"></div>
+                    </div>
+                    <div class="d-flex justify-content-between small text-muted">
+                        <span>เยี่ยมแล้ว <?= number_format($cp['visited']) ?>/<?= number_format($cp['total_students']) ?> คน</span>
+                        <span>สำรวจ <?= number_format($cp['surveyed']) ?></span>
+                    </div>
+                </a>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    </div>
+    <?php endif; ?>
+
     <!-- Recent Visits -->
     <div class="dashboard-card mb-4">
         <div class="card-head">
             <h6 class="fw-semibold mb-0 d-flex align-items-center">
                 <i class="bi bi-house-heart me-2 text-success"></i>การเยี่ยมบ้านล่าสุด
             </h6>
-            <a href="<?= $baseUrl ?>/visits" class="btn btn-sm btn-outline-success rounded-pill">
+            <a href="<?= $baseUrl ?>/visits/history" class="btn btn-sm btn-outline-success rounded-pill">
                 <span>ดูทั้งหมด</span><i class="bi bi-arrow-right-short"></i>
             </a>
         </div>
@@ -239,14 +276,14 @@ $baseUrl = rtrim((require APP_ROOT . '/app/config/config.php')['app_url'], '/');
                 </div>
                 <p class="text-muted mt-1 mb-2">ยังไม่มีการเยี่ยมบ้าน</p>
                 <?php if (hasRole('teacher', 'admin', 'super_admin')): ?>
-                <a href="<?= $baseUrl ?>/students" class="btn btn-sm btn-success rounded-pill mt-1">
+                <a href="<?= $baseUrl ?>/visits" class="btn btn-sm btn-primary rounded-pill mt-1">
                     <i class="bi bi-plus-circle me-1"></i><span>บันทึกเยี่ยมบ้าน</span>
                 </a>
                 <?php endif; ?>
             </div>
             <?php else: ?>
             <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
+                <table class="table table-hover align-middle mb-0 recent-visits-table">
                     <thead>
                         <tr>
                             <th>ผู้เรียน</th>
@@ -254,25 +291,26 @@ $baseUrl = rtrim((require APP_ROOT . '/app/config/config.php')['app_url'], '/');
                             <th class="d-none d-md-table-cell">ครูผู้เยี่ยม</th>
                             <th>ความเสี่ยง</th>
                             <th class="d-none d-md-table-cell">ติดตาม</th>
+                            <th class="text-end">รายละเอียด</th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php foreach ($recentVisits as $visit): ?>
-                        <tr>
+                        <tr class="clickable-row" data-row-href="<?= e(url('visits/' . (int)$visit['id'])) ?>">
                             <td>
-                                <div class="d-flex align-items-center">
-                                    <div class="avatar-sm me-2">
+                                <a href="<?= e(url('visits/' . (int)$visit['id'])) ?>" class="d-flex align-items-center text-decoration-none text-reset">
+                                    <div class="avatar-sm me-2 flex-shrink-0">
                                         <?php if ($visit['profile_image']): ?>
                                         <img src="<?= $baseUrl ?>/public/uploads/<?= e($visit['profile_image']) ?>" alt="">
                                         <?php else: ?>
-                                        <i class="bi bi-person-fill"></i>
+                                        <?= e(avatarInitial($visit['s_firstname'] ?? '', $visit['s_prefix'] ?? '')) ?>
                                         <?php endif; ?>
                                     </div>
                                     <div>
-                                        <span class="fw-medium"><?= e($visit['s_prefix'] . $visit['s_firstname'] . ' ' . $visit['s_lastname']) ?></span>
+                                        <span class="fw-semibold text-dark"><?= e($visit['s_prefix'] . $visit['s_firstname'] . ' ' . $visit['s_lastname']) ?></span>
                                         <small class="d-block d-md-none text-muted"><?= thaiDate($visit['visit_date'], 'short') ?></small>
                                     </div>
-                                </div>
+                                </a>
                             </td>
                             <td class="d-none d-md-table-cell"><?= thaiDate($visit['visit_date'], 'short') ?></td>
                             <td class="d-none d-md-table-cell"><?= e($visit['group_teacher_name'] ?: 'ยังไม่ระบุครูประจำกลุ่ม') ?></td>
@@ -283,6 +321,11 @@ $baseUrl = rtrim((require APP_ROOT . '/app/config/config.php')['app_url'], '/');
                                 <?php else: ?>
                                 <span class="text-muted">-</span>
                                 <?php endif; ?>
+                            </td>
+                            <td class="text-end">
+                                <a href="<?= e(url('visits/' . (int)$visit['id'])) ?>" class="btn btn-sm btn-outline-secondary rounded-pill px-3" aria-label="ดูรายละเอียดการเยี่ยมบ้าน">
+                                    ดูบันทึก <i class="bi bi-chevron-right ms-1"></i>
+                                </a>
                             </td>
                         </tr>
                         <?php endforeach; ?>

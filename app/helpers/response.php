@@ -237,36 +237,45 @@ function paginationHtml(int $currentPage, int $totalPages, string $baseUrl, arra
 {
     if ($totalPages <= 1) return '';
 
-    $html = '<nav aria-label="Pagination"><ul class="pagination pagination-sm justify-content-center mb-0">';
+    $html = '<nav aria-label="การแบ่งหน้า"><ul class="pagination pagination-sm justify-content-center mb-0">';
 
     // Previous
-    $prevDisabled = $currentPage <= 1 ? ' disabled' : '';
-    $prevUrl = buildPaginationUrl($baseUrl, $params, $currentPage - 1);
-    $html .= '<li class="page-item' . $prevDisabled . '"><a class="page-link" href="' . $prevUrl . '"><i class="bi bi-chevron-left"></i></a></li>';
+    if ($currentPage <= 1) {
+        $html .= '<li class="page-item disabled"><span class="page-link" aria-disabled="true" aria-label="หน้าก่อนหน้า"><i class="bi bi-chevron-left" aria-hidden="true"></i></span></li>';
+    } else {
+        $prevUrl = e(buildPaginationUrl($baseUrl, $params, $currentPage - 1));
+        $html .= '<li class="page-item"><a class="page-link" href="' . $prevUrl . '" aria-label="หน้าก่อนหน้า"><i class="bi bi-chevron-left" aria-hidden="true"></i></a></li>';
+    }
 
     // Page numbers
     $start = max(1, $currentPage - 2);
     $end = min($totalPages, $currentPage + 2);
 
     if ($start > 1) {
-        $html .= '<li class="page-item"><a class="page-link" href="' . buildPaginationUrl($baseUrl, $params, 1) . '">1</a></li>';
+        $html .= '<li class="page-item"><a class="page-link" href="' . e(buildPaginationUrl($baseUrl, $params, 1)) . '">1</a></li>';
         if ($start > 2) $html .= '<li class="page-item disabled"><span class="page-link">...</span></li>';
     }
 
     for ($i = $start; $i <= $end; $i++) {
-        $active = $i === $currentPage ? ' active' : '';
-        $html .= '<li class="page-item' . $active . '"><a class="page-link" href="' . buildPaginationUrl($baseUrl, $params, $i) . '">' . $i . '</a></li>';
+        if ($i === $currentPage) {
+            $html .= '<li class="page-item active" aria-current="page"><span class="page-link">' . $i . '</span></li>';
+        } else {
+            $html .= '<li class="page-item"><a class="page-link" href="' . e(buildPaginationUrl($baseUrl, $params, $i)) . '">' . $i . '</a></li>';
+        }
     }
 
     if ($end < $totalPages) {
         if ($end < $totalPages - 1) $html .= '<li class="page-item disabled"><span class="page-link">...</span></li>';
-        $html .= '<li class="page-item"><a class="page-link" href="' . buildPaginationUrl($baseUrl, $params, $totalPages) . '">' . $totalPages . '</a></li>';
+        $html .= '<li class="page-item"><a class="page-link" href="' . e(buildPaginationUrl($baseUrl, $params, $totalPages)) . '">' . $totalPages . '</a></li>';
     }
 
     // Next
-    $nextDisabled = $currentPage >= $totalPages ? ' disabled' : '';
-    $nextUrl = buildPaginationUrl($baseUrl, $params, $currentPage + 1);
-    $html .= '<li class="page-item' . $nextDisabled . '"><a class="page-link" href="' . $nextUrl . '"><i class="bi bi-chevron-right"></i></a></li>';
+    if ($currentPage >= $totalPages) {
+        $html .= '<li class="page-item disabled"><span class="page-link" aria-disabled="true" aria-label="หน้าถัดไป"><i class="bi bi-chevron-right" aria-hidden="true"></i></span></li>';
+    } else {
+        $nextUrl = e(buildPaginationUrl($baseUrl, $params, $currentPage + 1));
+        $html .= '<li class="page-item"><a class="page-link" href="' . $nextUrl . '" aria-label="หน้าถัดไป"><i class="bi bi-chevron-right" aria-hidden="true"></i></a></li>';
+    }
 
     $html .= '</ul></nav>';
     return $html;
@@ -289,4 +298,81 @@ function educationLevelName(?string $code): string
         'upper_secondary' => 'มัธยมศึกษาตอนปลาย',
     ];
     return $map[$code] ?? ($code ?: '-');
+}
+
+/**
+ * Thai display label for home visit types
+ */
+function visitTypeName(?string $type): string
+{
+    $map = [
+        'home_visit'     => 'เยี่ยมที่บ้าน',
+        'phone'          => 'โทรศัพท์',
+        'line'           => 'ติดต่อผ่าน LINE',
+        'at_center'      => 'พบที่ ศกร.ตำบล',
+        'parent_meeting' => 'ประชุมผู้ปกครอง',
+        'online'         => 'พบกลุ่มออนไลน์',
+    ];
+    return $map[$type] ?? ($type ?: '-');
+}
+
+/**
+ * Thai display label for user roles
+ */
+function roleLabel(?string $role): string
+{
+    return match ($role) {
+        'super_admin' => 'ผู้ดูแลระบบสูงสุด',
+        'admin'       => 'ผู้ดูแลระบบ',
+        'teacher'     => 'ครู',
+        'executive'   => 'ผู้บริหาร',
+        default       => $role ?: '-',
+    };
+}
+
+/**
+ * Hide placeholder/synthetic system emails in UI display
+ */
+function displayEmail(?string $email): string
+{
+    $value = trim((string)$email);
+    if ($value === '' || str_ends_with(strtolower($value), '@system.invalid')) {
+        return '-';
+    }
+    return $value;
+}
+
+/**
+ * Extract the first meaningful character of a Thai/English first name (skipping Thai honorifics)
+ */
+function avatarInitial(?string $firstname, ?string $prefix = ''): string
+{
+    $name = trim((string)$firstname);
+    $prefixes = ['ว่าที่ร้อยตรีหญิง', 'ว่าที่ร้อยตรี', 'ว่าที่ร้อยโท', 'ว่าที่ร้อยเอก', 'นางสาว', 'เด็กชาย', 'เด็กหญิง', 'น.ส.', 'ด.ช.', 'ด.ญ.', 'นาย', 'นาง', 'ผศ.', 'รศ.', 'ศ.', 'ดร.', 'ครู'];
+    if ($prefix !== null && trim($prefix) !== '') {
+        array_unshift($prefixes, trim($prefix));
+    }
+    foreach ($prefixes as $p) {
+        if ($p !== '' && str_starts_with($name, $p)) {
+            $rest = trim(mb_substr($name, mb_strlen($p)));
+            if ($rest !== '') {
+                $name = $rest;
+                break;
+            }
+        }
+    }
+    if ($name === '') return '?';
+    return mb_substr($name, 0, 1);
+}
+
+/**
+ * Build a clean tel: URI when a phone number has enough digits
+ */
+function phoneTelHref(?string $phone): ?string
+{
+    if (empty($phone)) return null;
+    $digits = preg_replace('/[^0-9+]/', '', $phone);
+    $plain = preg_replace('/[^0-9]/', '', $phone);
+    if (strlen($plain) < 9 || strlen($plain) > 15) return null;
+    return 'tel:' . $digits;
 }

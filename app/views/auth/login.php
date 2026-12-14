@@ -86,8 +86,10 @@ $flash = getFlash();
         .form-floating > .form-control {
             border-radius: 12px;
             border: 1px solid #dce2ea;
-            padding: 1rem 1rem 0.5rem 1rem;
-            height: 3.4rem;
+            padding: 1.15rem 1rem 0.5rem 1rem;
+            height: 3.5rem;
+            min-height: 3.5rem;
+            line-height: 1.25;
             transition: border-color 0.18s ease, box-shadow 0.18s ease;
         }
         .form-floating > .form-control:focus {
@@ -196,6 +198,10 @@ $flash = getFlash();
                 <span class="spinner-border spinner-border-sm me-2" role="status"></span>
                 <span class="btn-text">เข้าสู่ระบบ</span>
             </button>
+
+            <p class="text-center text-muted small mt-3 mb-0">
+                ใช้ชื่อผู้ใช้จากระบบ SDL_school · หากลืมรหัสผ่านกรุณาติดต่อผู้ดูแลระบบ ศกร.
+            </p>
         </form>
     </div>
 
@@ -203,7 +209,7 @@ $flash = getFlash();
         <p class="mb-0">&copy; <?= date('Y') + 543 ?> ระบบติดตามและเยี่ยมบ้านผู้เรียน สกร.</p>
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="<?= $baseUrl ?>/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>
     <script>
         function togglePassword() {
             const pwd = document.getElementById('password');

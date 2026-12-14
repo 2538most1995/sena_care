@@ -47,9 +47,9 @@ $totalPages = $followupsData['total_pages'] ?? 1;
                 </div>
 
                 <div class="col-12 col-md-2 d-flex align-items-end gap-2">
-                    <button type="submit" class="btn btn-primary w-100"><i class="bi bi-filter"></i> กรอง</button>
+                    <button type="submit" class="btn btn-primary w-100"><i class="bi bi-funnel me-1"></i>กรอง</button>
                     <?php if (!empty(array_filter($filters))): ?>
-                        <a href="<?= $baseUrl ?>/followups" class="btn btn-outline-secondary"><i class="bi bi-arrow-counterclockwise"></i></a>
+                        <a href="<?= $baseUrl ?>/followups" class="btn btn-outline-secondary" title="ล้างตัวกรอง" aria-label="ล้างตัวกรอง"><i class="bi bi-arrow-counterclockwise"></i></a>
                     <?php endif; ?>
                 </div>
             </form>
@@ -58,8 +58,17 @@ $totalPages = $followupsData['total_pages'] ?? 1;
 
     <!-- Followup Table Card -->
     <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+        <?php if (empty($followups)): ?>
+        <div class="empty-state py-5 px-3 text-center">
+            <div class="empty-state-icon bg-warning-subtle text-warning mx-auto mb-2">
+                <i class="bi bi-inbox fs-4"></i>
+            </div>
+            <p class="fw-medium text-dark mb-1">ไม่พบรายการติดตามช่วยเหลือ</p>
+            <p class="text-muted small mb-0">กดปุ่ม “เพิ่มรายการติดตาม” ด้านบนเพื่อสร้างงานติดตามใหม่</p>
+        </div>
+        <?php else: ?>
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
+            <table class="table table-hover align-middle mb-0 records-table">
                 <thead class="table-light">
                     <tr>
                         <th class="ps-4">หัวข้อการติดตาม</th>
@@ -72,14 +81,6 @@ $totalPages = $followupsData['total_pages'] ?? 1;
                     </tr>
                 </thead>
                 <tbody>
-                    <?php if (empty($followups)): ?>
-                        <tr>
-                            <td colspan="7" class="text-center py-5 text-muted">
-                                <i class="bi bi-inbox fs-1 d-block mb-2 text-secondary opacity-50"></i>
-                                ไม่พบรายการติดตามช่วยเหลือ
-                            </td>
-                        </tr>
-                    <?php else: ?>
                         <?php foreach ($followups as $f): ?>
                             <tr>
                                 <td class="ps-4">
@@ -110,10 +111,10 @@ $totalPages = $followupsData['total_pages'] ?? 1;
                                 </td>
                             </tr>
                         <?php endforeach; ?>
-                    <?php endif; ?>
                 </tbody>
             </table>
         </div>
+        <?php endif; ?>
 
         <?php if ($totalPages > 1): ?>
         <div class="card-footer bg-white border-0 py-3">
@@ -168,8 +169,18 @@ $totalPages = $followupsData['total_pages'] ?? 1;
                 </div>
                 <div class="modal-body">
                     <div class="mb-3">
-                        <label class="form-label small fw-semibold">เลือกผู้เรียน <span class="text-danger">*</span></label>
-                        <select name="student_id" class="form-select" required><option value="">เลือกจากรายชื่อจริง</option><?php foreach($studentOptions as $option): ?><option value="<?= $option['id'] ?>"><?= e($option['student_code'].' · '.$option['firstname'].' '.$option['lastname']) ?></option><?php endforeach; ?></select>
+                        <label class="form-label small fw-semibold" for="followupStudentFilter">เลือกผู้เรียน <span class="text-danger">*</span></label>
+                        <div class="input-group input-group-sm mb-2">
+                            <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+                            <input type="search" id="followupStudentFilter" class="form-control border-start-0" data-filter-select="followupStudentSelect" placeholder="พิมพ์ชื่อ นามสกุล หรือรหัสนักศึกษาเพื่อค้นหา..." autocomplete="off">
+                        </div>
+                        <select name="student_id" id="followupStudentSelect" class="form-select" required>
+                            <option value="">เลือกจากรายชื่อผู้เรียน (<?= number_format(count($studentOptions)) ?> คน)</option>
+                            <?php foreach ($studentOptions as $option): ?>
+                                <option value="<?= $option['id'] ?>"><?= e($option['student_code'] . ' · ' . ($option['prefix'] ?? '') . $option['firstname'] . ' ' . $option['lastname']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <div class="form-text small" id="followupStudentCount" aria-live="polite"></div>
                     </div>
                     <div class="mb-3">
                         <label class="form-label small fw-semibold">หัวข้อการติดตาม <span class="text-danger">*</span></label>

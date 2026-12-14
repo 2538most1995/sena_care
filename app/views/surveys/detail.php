@@ -24,7 +24,7 @@ $canCancel = canCancelRecords();
 ?>
 <div class="container-fluid px-3 px-md-4 py-3 visit-record-page"><div class="mx-auto" style="max-width:900px">
 
-    <a href="<?= e(url('surveys/' . $survey['student_id'] . '?term_id=' . $survey['academic_term_id'])) ?>" class="small">← กลับหน้าแบบสำรวจผู้เรียน</a>
+    <a href="<?= e(url('surveys?term_id=' . (int)$survey['academic_term_id'])) ?>" data-back-link class="text-decoration-none text-secondary small fw-medium"><i class="bi bi-arrow-left me-1"></i>กลับหน้ารายชื่อสำรวจผู้เรียน</a>
 
     <div class="card border-0 shadow-sm mt-3 mb-4">
         <div class="card-body">

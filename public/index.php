@@ -134,6 +134,11 @@ try {
     }
 
     // ── Students ──
+    if ($method === 'GET' && $path === '/api/students/search') {
+        (new StudentController())->apiSearch();
+        exit;
+    }
+
     if ($method === 'GET' && preg_match('#^/api/students/(\d+)/phone$#', $path, $matches)) {
         (new StudentController())->apiPhone((int)$matches[1]);
         exit;

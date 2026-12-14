@@ -59,7 +59,7 @@ $baseUrl = rtrim((require APP_ROOT . '/app/config/config.php')['app_url'], '/');
                                     </small>
                                     <?php if (($navigationUrl = googleMapsUrl($p['latitude'] ?? null, $p['longitude'] ?? null)) !== null): ?>
                                         <a href="<?= e($navigationUrl) ?>" target="_blank" rel="noopener noreferrer" class="badge bg-light text-primary border text-decoration-none ms-1">
-                                            <i class="bi bi-navigation-fill"></i> แผนที่
+                                            <i class="bi bi-sign-turn-right-fill"></i> แผนที่
                                         </a>
                                     <?php endif; ?>
                                 </td>
