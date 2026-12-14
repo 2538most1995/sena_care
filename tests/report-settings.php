@@ -112,12 +112,18 @@ try {
     $report = ['teacher'=>['prefix'=>'นาย','firstname'=>'ครู','lastname'=>'เจ้าของบันทึก','organization_name'=>'ศูนย์ส่งเสริมการเรียนรู้ระดับอำเภอทดสอบ'],
         'term'=>['term_name'=>'2/2569'],'assigned'=>1,'visitedStudents'=>1,'highRisk'=>0,'photoCount'=>0,'visits'=>[$visit]];
     $individual = (new VisitReportPdf())->pdf($visit, $saved);
-    $memo = VisitReportPdf::memoHtml($visit, $saved);
+    // Ignore the invisible line-break opportunities added for mPDF.
+    $memoHtml = fn($v, $settings) => preg_replace('~<span[^>]*> </span>~', '', VisitReportPdf::memoHtml($v, $settings));
+    $memo = $memoHtml($visit, $saved);
     $check(str_contains($memo, 'บันทึกข้อความ') && str_contains($memo, 'resources/images/garuda.png') && is_file(APP_ROOT.'/resources/images/garuda.png'), 'Internal memorandum uses the packaged Garuda');
     $check(str_contains($memo, $saved['recipient_title']) && str_contains($memo, $visit['group_teacher_name']) && str_contains($memo, '๘ พฤศจิกายน ๒๕๖๙'), 'Memo uses the configured recipient, visit teacher and actual visit date');
-    $hiddenMemo = VisitReportPdf::memoHtml($visit, $hidden);
+    $check(str_contains($memo, 'ศธ ๐๗๐๖๓.๑๕ /') && str_contains($memo, 'ด้วยข้าพเจ้า นายครู เจ้าของบันทึก ตำแหน่งครูชำนาญการ ได้ดำเนินการลงพื้นที่เยี่ยมบ้านผู้เรียนรายบุคคล คือ นางสาวผู้เรียน ทดสอบ'), 'Memo reference and configured title precede the visit details');
+    $check(str_contains($memo, 'ผู้เรียนระดับมัธยมศึกษาตอนปลาย ศกร. ทดสอบ ภาคเรียนที่ ๒/๒๕๖๙ เมื่อวันที่ ๘ พฤศจิกายน ๒๕๖๙ เพื่อศึกษาข้อมูลพื้นฐาน สภาพความเป็นอยู่ ปัญหา อุปสรรค ตลอดจนความพร้อมและความต้องการในการเรียนรู้ของผู้เรียน'), 'Learner, term, date and purpose use the official order');
+    $customMemo = $memoHtml($visit, array_replace($override, ['reporter_position'=>"ตำแหน่งครูชำนาญการ\nผู้รายงาน"]));
+    $check(str_contains($customMemo,'ด้วยข้าพเจ้า นางผู้รายงาน เฉพาะกิจ ตำแหน่งครูชำนาญการ ได้ดำเนินการ'), 'The introduction honors overrides without duplicating the title or signature annotations');
+    $hiddenMemo = $memoHtml($visit, $hidden);
     $check(!str_contains($hiddenMemo, 'ความเห็นของผู้ตรวจสอบ') && !str_contains($hiddenMemo, $saved['director_name']) && !str_contains($hiddenMemo, $visit['group_teacher_name']), 'Hidden signatures stay hidden on the memo');
-    $phoneMemo = VisitReportPdf::memoHtml(array_replace($visit, [
+    $phoneMemo = $memoHtml(array_replace($visit, [
         'visit_type'=>'phone', 'organization_phone'=>'012-345', 'firstname'=>'<b>ทดสอบ</b>',
         'followup_required'=>true, 'next_followup_date'=>'2026-12-21',
     ]), $override);

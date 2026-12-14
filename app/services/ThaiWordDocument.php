@@ -19,21 +19,9 @@ final class ThaiWordDocument
         return htmlspecialchars($s, ENT_XML1 | ENT_QUOTES | ENT_SUBSTITUTE | ENT_DISALLOWED, 'UTF-8');
     }
 
-    /** ICU word boundaries are byte offsets. Only add optional breaks between Thai words. */
     public static function thaiBreaks(string $line): string
     {
-        if (mb_strlen($line) < 56 || !preg_match('/[ก-ฮ]/u', $line) || !class_exists(IntlBreakIterator::class)) return $line;
-        $words = IntlBreakIterator::createWordInstance('th_TH');
-        if (!$words || !$words->setText($line)) return $line;
-        $result = $previous = '';
-        foreach ($words->getPartsIterator() as $word) {
-            if (preg_match('/[ก-ฮะ-ฺเ-ๅ็-๎]$/u', $previous) && preg_match('/^[ก-ฮเ-ไ]/u', $word)) {
-                $result .= "\u{200B}";
-            }
-            $result .= $word;
-            $previous = $word;
-        }
-        return $result;
+        return mb_strlen($line) < 56 ? $line : thaiWordBreaks($line);
     }
 
     public static function run(string $text, int $pt = 16, bool $bold = false, string $color = '000000',

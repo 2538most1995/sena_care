@@ -63,6 +63,23 @@ function jsonValidationError(array $errors, string $message = 'ข้อมู�
     exit;
 }
 
+/** ICU word boundaries are byte offsets. Only add optional breaks between Thai words. */
+function thaiWordBreaks(string $line): string
+{
+    if (!class_exists(IntlBreakIterator::class) || !preg_match('/[ก-ฮ]/u', $line)) return $line;
+    $words = IntlBreakIterator::createWordInstance('th_TH');
+    if (!$words || !$words->setText($line)) return $line;
+    $result = $previous = '';
+    foreach ($words->getPartsIterator() as $word) {
+        if (preg_match('/[ก-ฮะ-ฺเ-ๅ็-๎]$/u', $previous) && preg_match('/^[ก-ฮเ-ไ]/u', $word)) {
+            $result .= "\u{200B}";
+        }
+        $result .= $word;
+        $previous = $word;
+    }
+    return $result;
+}
+
 /**
  * Format date for display (Thai Buddhist Era)
  */

@@ -81,7 +81,7 @@ final class VisitReportWord
         $end = '<w:tab w:val="right" w:leader="dot" w:pos="9060"/>';
         $tabs = '<w:tabs>'.$end.'</w:tabs>';
         $this->doc->add(Word::paragraph($label('ส่วนราชการ').$field($memo['office']).$tab, tabs:$tabs));
-        $this->doc->add(Word::paragraph($label('ที่').$tab.$label(' วันที่').$field($memo['date']).$tab,
+        $this->doc->add(Word::paragraph($label('ที่').$field($memo['reference'].'  ').$tab.$label(' วันที่').$field($memo['date']).$tab,
             tabs:'<w:tabs><w:tab w:val="left" w:leader="dot" w:pos="4420"/>'.$end.'</w:tabs>'));
         $this->doc->add(Word::paragraph($label('เรื่อง').$field($memo['subject']).$tab, tabs:$tabs));
         $this->doc->add(Word::paragraph(Word::run('เรียน   '.$memo['recipient']), before:120));
@@ -89,7 +89,7 @@ final class VisitReportWord
             $this->doc->add(Word::paragraph(Word::run($p,hints:true),'thaiDistribute',before:120,line:264,first:1417));
         }
         if ($this->settings['show_reporter']) {
-            $this->doc->add($this->signer('reporter',trim($visit['group_teacher_name'] ?? ''),true));
+            $this->doc->add($this->signer('reporter',$memo['reporter'],true,$memo['reporterPosition']));
         }
         $reviews = [];
         foreach (['reviewer'=>'ความเห็นของผู้ตรวจสอบ','director'=>'ความเห็นและข้อสั่งการของผู้อำนวยการ'] as $role=>$title) {
@@ -100,11 +100,11 @@ final class VisitReportWord
         if ($reviews) $this->doc->add(Word::table(count($reviews) === 2 ? [50,50] : [100], [$reviews],plain:true,together:true,width:9071,top:true));
     }
 
-    private function signer(string $role, string $default, bool $memo = false): string
+    private function signer(string $role, string $default, bool $memo = false, ?string $position = null): string
     {
         $s = $this->settings;
         $name = $s[$role.'_name'] ?: ($role === 'reporter' ? $default : '');
-        $position = $s[$role.'_position'];
+        $position ??= $s[$role.'_position'];
         if ($role === 'director') $position = ReportSettings::directorPositionForReport($position);
         $lines = [];
         if (!$memo) $lines[] = $s['signature_label'].'  ................................  '.$s[$role.'_label'];

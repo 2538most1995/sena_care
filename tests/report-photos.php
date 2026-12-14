@@ -86,6 +86,9 @@ try {
         }
     }
     $xml = $zip->getFromName('word/document.xml');
+    $cover = str_replace("\u{200B}", '', explode('<w:sectPr>', $xml, 2)[0]);
+    $check(str_contains($cover, 'ศธ ๐๗๐๖๓.๑๕ /') && str_contains($cover, 'ด้วยข้าพเจ้า ครู เจ้าของบันทึก ตำแหน่งครูศูนย์การเรียนรู้ ได้ดำเนินการลงพื้นที่เยี่ยมบ้านผู้เรียนรายบุคคล คือ นางสาวผู้เรียน ทดสอบ &amp; &lt;ครู&gt;'), 'Word includes the same reference, teacher, default title and learner as the PDF memo');
+    $check(str_contains($cover, 'ภาคเรียนที่ ๒/๒๕๖๙ เมื่อวันที่ ๘ พฤศจิกายน ๒๕๖๙') && str_contains($cover, 'ตลอดจนความพร้อมและความต้องการในการเรียนรู้ของผู้เรียน'), 'Word includes the visit date and expanded purpose');
     $check(str_contains($xml,'บันทึกข้อความ') && substr_count($xml,'<w:sectPr>')===2 && str_contains($xml,'ทดสอบ &amp; &lt;ครู&gt;'), 'Editable cover and escaped learner details');
     $check(str_contains($xml,'thaiDistribute') && str_contains($xml,'w:szCs w:val="32"') && str_contains($xml,'w:val="th-TH"') && str_contains($xml,'w:val="dotted"'), 'Thai formatting for native Word paragraphs');
     $check(str_contains($xml,'ช่วงเย็น</w:t><w:br/>') && str_contains($xml,'<w:tbl>') && str_contains($xml,'ผู้ลงนาม ทดสอบ'), 'Manual line breaks, tables and signatures');

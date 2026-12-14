@@ -96,9 +96,24 @@ final class VisitReportContent
         $student = trim(($visit['prefix'] ?? '').$visit['firstname'].' '.$visit['lastname']);
         $level = trim($visit['education_level'] ?? '');
         $term = trim($visit['term_name'] ?? '');
+        $reference = 'ศธ ๐๗๐๖๓.๑๕ /';
+        $reporter = trim($signatures['reporter_name']) ?: trim($visit['group_teacher_name'] ?? '');
+        $reporterPosition = trim($signatures['reporter_position']);
+        // The original role label is not a formal job title. Preserve custom titles.
+        if (preg_replace('/\s+/u', '', $reporterPosition) === 'ครูผู้เยี่ยม/ครูประจำกลุ่ม') {
+            $reporterPosition = 'ครูศูนย์การเรียนรู้';
+        }
+        $author = 'ด้วยข้าพเจ้า';
+        if ($signatures['show_reporter']) {
+            $author .= ' '.($reporter ?: '....................................................');
+            // Additional signature lines (e.g. ผู้รายงาน) do not belong in the sentence.
+            $title = trim(preg_split('/\R/u', $reporterPosition, 2)[0]);
+            if ($title !== '') $author .= ' ตำแหน่ง'.preg_replace('/^ตำแหน่ง\s*/u', '', $title);
+            $author .= ' ';
+        }
         $homeVisit = $visit['visit_type'] === 'home_visit';
         $activity = match ($visit['visit_type']) {
-            'home_visit' => 'เยี่ยมบ้าน'.$student,
+            'home_visit' => 'ดำเนินการลงพื้นที่เยี่ยมบ้านผู้เรียนรายบุคคล คือ '.$student,
             'phone' => 'ติดต่อ'.$student.'ทางโทรศัพท์',
             'line' => 'ติดต่อ'.$student.'ผ่าน LINE',
             'at_center' => 'พบ'.$student.'ที่ศูนย์การเรียนรู้',
@@ -109,17 +124,18 @@ final class VisitReportContent
         $office = ($organization ?: $center).($phone !== '' ? '   โทร. '.$digits($phone) : '');
         $date = $digits(thaiDate(date('Y-m-d')));
         $subject = 'รายงานผลการ'.($homeVisit ? 'เยี่ยมบ้าน' : 'ติดตาม').'ผู้เรียนรายบุคคล';
-        $intro = 'เมื่อวันที่ '.$digits(thaiDate($visit['visit_date'])).' ข้าพเจ้าได้'.$activity
+        $intro = $author.'ได้'.$activity
             .($level !== '' ? ' ผู้เรียนระดับ'.educationLevelName($level) : '')
             .($center !== '' ? ' '.$center : '')
             .($term !== '' ? ' ภาคเรียนที่ '.$digits($term) : '')
-            .' เพื่อศึกษาสภาพความเป็นอยู่และความพร้อมในการเรียนรู้ของผู้เรียน';
+            .' เมื่อวันที่ '.$digits(thaiDate($visit['visit_date']))
+            .' เพื่อศึกษาข้อมูลพื้นฐาน สภาพความเป็นอยู่ ปัญหา อุปสรรค ตลอดจนความพร้อมและความต้องการในการเรียนรู้ของผู้เรียน';
         $submission = 'ในการนี้ ข้าพเจ้าขอส่ง'.$subject.' จำนวน ๑ ฉบับ ตามที่แนบมาพร้อมนี้'
             .' เพื่อใช้ประกอบการวางแผนดูแลและช่วยเหลือผู้เรียนให้ตรงกับความต้องการ';
         if (!empty($visit['followup_required']) && !empty($visit['next_followup_date'])) {
             $submission .= ' ทั้งนี้ กำหนดติดตามผลครั้งต่อไปในวันที่ '.$digits(thaiDate($visit['next_followup_date']));
         }
         $paragraphs = [$intro, $submission, 'จึงเรียนมาเพื่อโปรดทราบ'];
-        return compact('office','date','subject','recipient','paragraphs');
+        return compact('office','reference','date','subject','recipient','paragraphs','reporter','reporterPosition');
     }
 }
