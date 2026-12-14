@@ -68,8 +68,10 @@ class VisitController
             'teacher_id'=>isTeacher()?currentUserId():null,'center_id'=>(int)($_GET['center_id']??0),
             'level'=>$_GET['level']??'','visit_status'=>$_GET['visit_status']??''];
         $studentsData=$this->studentModel->getAll($filters+['activity'=>'visit'],$page,20);
+        $rosterSummary=$this->studentModel->rosterSummary($filters['term_id'],$filters['teacher_id']?:null,$filters['center_id']?:null);
         $visitRounds=$this->visitModel->forEnrollments(array_column($studentsData['data'],'enrollment_id'),isTeacher()?currentUserId():null);
         $centers=(new LearningCenter())->forStudentRoster($filters['term_id'],$filters['teacher_id']);
+        $visitWindow = isTeacher() && currentLearningCenterId() ? centerActivityState(currentLearningCenterId(), 'visit') : null;
         $pageTitle='บันทึกเยี่ยมบ้าน'; $currentPage='visits';
         include APP_ROOT.'/app/views/layouts/header.php';
         include APP_ROOT.'/app/views/visits/index.php';

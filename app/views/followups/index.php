@@ -21,6 +21,15 @@ $totalPages = $followupsData['total_pages'] ?? 1;
         </div>
     </div>
 
+    <!-- 1-Tap Status Chips -->
+    <div class="filter-chips mb-3" role="navigation" aria-label="กรองสถานะงานติดตาม">
+        <?php foreach (['' => 'ทั้งหมด', 'pending' => 'รอดำเนินการ', 'in_progress' => 'กำลังดำเนินการ', 'completed' => 'เสร็จสิ้น'] as $stVal => $stLabel): ?>
+        <a href="<?= e($baseUrl . '/followups' . ($stVal !== '' ? '?status=' . urlencode($stVal) : '')) ?>" class="filter-chip <?= ($filters['status'] ?? '') === $stVal ? 'active' : '' ?>">
+            <span><?= e($stLabel) ?></span>
+        </a>
+        <?php endforeach; ?>
+    </div>
+
     <!-- Filters -->
     <div class="card border-0 shadow-sm rounded-4 mb-4">
         <div class="card-body p-3 p-md-4">
@@ -56,63 +65,62 @@ $totalPages = $followupsData['total_pages'] ?? 1;
         </div>
     </div>
 
-    <!-- Followup Table Card -->
+    <!-- Followup Checklist Card -->
     <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
         <?php if (empty($followups)): ?>
         <div class="empty-state py-5 px-3 text-center">
             <div class="empty-state-icon bg-warning-subtle text-warning mx-auto mb-2">
-                <i class="bi bi-inbox fs-4"></i>
+                <i class="bi bi-check2-square fs-4"></i>
             </div>
             <p class="fw-medium text-dark mb-1">ไม่พบรายการติดตามช่วยเหลือ</p>
             <p class="text-muted small mb-0">กดปุ่ม “เพิ่มรายการติดตาม” ด้านบนเพื่อสร้างงานติดตามใหม่</p>
         </div>
         <?php else: ?>
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0 records-table">
-                <thead class="table-light">
-                    <tr>
-                        <th class="ps-4">หัวข้อการติดตาม</th>
-                        <th>ผู้เรียน</th>
-                        <th>ความสำคัญ</th>
-                        <th>ครบกำหนด</th>
-                        <th>ผู้รับผิดชอบ</th>
-                        <th class="text-center">สถานะ</th>
-                        <th class="text-center">จัดการ</th>
-                    </tr>
-                </thead>
-                <tbody>
-                        <?php foreach ($followups as $f): ?>
-                            <tr>
-                                <td class="ps-4">
-                                    <div class="fw-bold text-dark"><?= e($f['title']) ?></div>
-                                    <small class="text-muted"><?= e(truncate($f['description'] ?? '', 70)) ?></small>
-                                    <?php if (!empty($f['result'])): ?>
-                                        <div class="mt-1 small text-success"><i class="bi bi-check2 me-1"></i><strong>ผล:</strong> <?= e($f['result']) ?></div>
-                                    <?php endif; ?>
-                                </td>
-                                <td>
-                                    <a href="<?= $baseUrl ?>/students/<?= $f['student_id'] ?>" class="fw-bold text-dark text-decoration-none">
-                                        <?= e($f['prefix'] . $f['firstname'] . ' ' . $f['lastname']) ?>
-                                    </a>
-                                    <div class="small text-muted"><?= e($f['student_code']) ?></div>
-                                </td>
-                                <td><?= priorityBadge($f['priority']) ?></td>
-                                <td><small class="fw-medium"><?= e(thaiDate($f['due_date'], 'short')) ?></small></td>
-                                <td><small><?= e(($f['assigned_firstname'] ?? '') . ' ' . ($f['assigned_lastname'] ?? '')) ?: '-' ?></small></td>
-                                <td class="text-center"><?= statusBadge($f['status'], 'followup') ?></td>
-                                <td class="text-center">
-                                    <?php if ($f['status'] !== 'completed'): ?>
-                                        <button type="button" class="btn btn-sm btn-outline-success" onclick="openUpdateModal(<?= $f['id'] ?>, '<?= e($f['title']) ?>')">
-                                            <i class="bi bi-check-lg me-1"></i> อัปเดตสถานะ
-                                        </button>
-                                    <?php else: ?>
-                                        <span class="text-muted small"><i class="bi bi-check-all text-success"></i> เสร็จสิ้น</span>
-                                    <?php endif; ?>
-                                </td>
-                            </tr>
-                        <?php endforeach; ?>
-                </tbody>
-            </table>
+        <div class="card-body p-3 p-md-4">
+            <div class="followup-checklist">
+                <?php foreach ($followups as $f): ?>
+                    <?php
+                        $isDone = ($f['status'] === 'completed');
+                        $isOverdue = !$isDone && !empty($f['due_date']) && strtotime($f['due_date']) < strtotime('today');
+                        $stripeCls = $isDone ? 'stripe-done' : (in_array($f['priority'] ?? '', ['urgent', 'high'], true) || $isOverdue ? 'stripe-urgent' : 'stripe-normal');
+                    ?>
+                    <div class="followup-task-card <?= $stripeCls ?>">
+                        <div class="min-w-0 flex-grow-1">
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                <?= priorityBadge($f['priority']) ?>
+                                <?= statusBadge($f['status'], 'followup') ?>
+                                <?php if (!empty($f['due_date'])): ?>
+                                    <span class="small <?= $isOverdue ? 'text-danger fw-bold' : 'text-muted' ?>">
+                                        <i class="bi bi-calendar-event me-1"></i><?= e(thaiDate($f['due_date'], 'short')) ?><?= $isOverdue ? ' (เกินกำหนด)' : '' ?>
+                                    </span>
+                                <?php endif; ?>
+                            </div>
+                            <div class="fw-bold text-dark <?= $isDone ? 'text-decoration-line-through text-muted' : '' ?>"><?= e($f['title']) ?></div>
+                            <?php if (!empty($f['description'])): ?>
+                                <div class="small text-muted mt-1"><?= e(truncate($f['description'], 120)) ?></div>
+                            <?php endif; ?>
+                            <div class="small text-muted mt-2 d-flex flex-wrap gap-3">
+                                <a href="<?= $baseUrl ?>/students/<?= $f['student_id'] ?>" class="fw-semibold text-primary text-decoration-none">
+                                    <i class="bi bi-person me-1"></i><?= e($f['prefix'] . $f['firstname'] . ' ' . $f['lastname']) ?> (<?= e($f['student_code']) ?>)
+                                </a>
+                                <span><i class="bi bi-person-badge me-1"></i><?= e(trim(($f['assigned_firstname'] ?? '') . ' ' . ($f['assigned_lastname'] ?? '')) ?: '-') ?></span>
+                            </div>
+                            <?php if (!empty($f['result'])): ?>
+                                <div class="mt-2 small text-success bg-success-subtle rounded-3 px-2 py-1 d-inline-block"><i class="bi bi-check2-circle me-1"></i><strong>ผล:</strong> <?= e($f['result']) ?></div>
+                            <?php endif; ?>
+                        </div>
+                        <div class="followup-task-actions flex-shrink-0">
+                            <?php if (!$isDone): ?>
+                                <button type="button" class="btn btn-sm btn-outline-success fw-semibold" onclick="openUpdateModal(<?= (int)$f['id'] ?>, <?= e(json_encode((string)$f['title'], JSON_UNESCAPED_UNICODE)) ?>)">
+                                    <i class="bi bi-check-lg me-1"></i>ทำเสร็จแล้ว / อัปเดต
+                                </button>
+                            <?php else: ?>
+                                <span class="badge rounded-pill bg-success-subtle text-success px-3 py-2"><i class="bi bi-check-all me-1"></i>เสร็จสิ้น</span>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
         </div>
         <?php endif; ?>
 
@@ -201,8 +209,10 @@ $totalPages = $followupsData['total_pages'] ?? 1;
                             </select>
                         </div>
                         <div class="col-6">
-                            <label class="form-label small fw-semibold">กำหนดเสร็จ</label>
-                            <input type="date" name="due_date" class="form-control" value="<?= date('Y-m-d', strtotime('+14 days')) ?>">
+                            <?php $defaultDueDate = date('Y-m-d', strtotime('+14 days')); ?>
+                            <label class="form-label small fw-semibold" for="followupDueDisplay">กำหนดเสร็จ (พ.ศ.)</label>
+                            <input type="text" id="followupDueDisplay" class="form-control thai-date" data-target="followupDueIso" readonly value="<?= e(thaiDate($defaultDueDate)) ?>">
+                            <input type="hidden" id="followupDueIso" name="due_date" value="<?= e($defaultDueDate) ?>">
                         </div>
                     </div>
                 </div>

@@ -23,12 +23,20 @@ $baseUrl = rtrim((require APP_ROOT . '/app/config/config.php')['app_url'], '/');
         </div>
     </div>
 
+    <!-- Quick Map Chips -->
+    <div class="filter-chips mb-3" id="mapQuickChips" role="group" aria-label="ตัวกรองด่วนแผนที่">
+        <button type="button" class="filter-chip active" data-map-chip="all"><span>ทั้งหมด</span></button>
+        <button type="button" class="filter-chip" data-map-chip="not_visited"><span>ยังไม่เยี่ยม</span></button>
+        <button type="button" class="filter-chip" data-map-chip="visited"><span>เยี่ยมแล้ว</span></button>
+        <button type="button" class="filter-chip" data-map-chip="high_risk"><i class="bi bi-exclamation-triangle-fill text-danger"></i><span>เสี่ยงสูง</span></button>
+    </div>
+
     <!-- Filters Bar -->
     <div class="card border-0 shadow-sm rounded-4 mb-3">
         <div class="card-body p-3">
             <div class="row g-2 align-items-center">
                 <div class="col-6 col-md-3 col-lg-2">
-                    <select id="filterTerm" class="form-select form-select-sm">
+                    <select id="filterTerm" class="form-select form-select-sm" aria-label="ภาคเรียน">
                         <?php foreach ($terms as $t): ?>
                             <option value="<?= $t['id'] ?>" <?= $t['id'] == currentTermId() ? 'selected' : '' ?>><?= e($t['term_name']) ?></option>
                         <?php endforeach; ?>
@@ -36,7 +44,7 @@ $baseUrl = rtrim((require APP_ROOT . '/app/config/config.php')['app_url'], '/');
                 </div>
 
                 <div class="col-6 col-md-3 col-lg-2">
-                    <select id="filterLevel" class="form-select form-select-sm">
+                    <select id="filterLevel" class="form-select form-select-sm" aria-label="ระดับการศึกษา">
                         <option value="">ทุกระดับการศึกษา</option>
                         <option value="primary">ประถมศึกษา</option>
                         <option value="lower_secondary">มัธยมศึกษาตอนต้น</option>
@@ -45,7 +53,7 @@ $baseUrl = rtrim((require APP_ROOT . '/app/config/config.php')['app_url'], '/');
                 </div>
 
                 <div class="col-6 col-md-3 col-lg-2">
-                    <select id="filterCenter" class="form-select form-select-sm">
+                    <select id="filterCenter" class="form-select form-select-sm" aria-label="ศกร.ตำบล">
                         <option value="">ทุก ศกร.ตำบล</option>
                         <?php foreach ($centers as $c): ?>
                             <option value="<?= $c['id'] ?>"><?= e($c['center_name']) ?></option>
@@ -54,7 +62,7 @@ $baseUrl = rtrim((require APP_ROOT . '/app/config/config.php')['app_url'], '/');
                 </div>
 
                 <div class="col-6 col-md-3 col-lg-2">
-                    <select id="filterVisitStatus" class="form-select form-select-sm">
+                    <select id="filterVisitStatus" class="form-select form-select-sm" aria-label="สถานะการเยี่ยม">
                         <option value="">สถานะการเยี่ยมทั้งหมด</option>
                         <option value="visited">เยี่ยมแล้ว</option>
                         <option value="not_visited">ยังไม่เยี่ยม</option>
@@ -62,7 +70,7 @@ $baseUrl = rtrim((require APP_ROOT . '/app/config/config.php')['app_url'], '/');
                 </div>
 
                 <div class="col-6 col-md-3 col-lg-2">
-                    <select id="filterRisk" class="form-select form-select-sm">
+                    <select id="filterRisk" class="form-select form-select-sm" aria-label="ระดับความเสี่ยง">
                         <option value="">ทุกระดับความเสี่ยง</option>
                         <option value="low">เสี่ยงต่ำ</option>
                         <option value="medium">เสี่ยงปานกลาง</option>
@@ -73,51 +81,67 @@ $baseUrl = rtrim((require APP_ROOT . '/app/config/config.php')['app_url'], '/');
 
                 <div class="col-6 col-md-3 col-lg-2">
                     <button type="button" class="btn btn-sm btn-primary w-100" id="btnApplyFilter">
-                        <i class="bi bi-funnel-fill me-1"></i> ใช้ตัวกรอง
+                        <i class="bi bi-funnel-fill me-1"></i> กรองแผนที่
                     </button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Map & Legend Container -->
-    <div class="card border-0 shadow-sm rounded-4 overflow-hidden position-relative map-card">
-        <div id="allStudentsMap" class="map-container"></div>
+    <!-- Map Workspace: Map + Nearby Unvisited Side Panel -->
+    <div class="map-workspace">
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden position-relative map-card">
+            <div id="allStudentsMap" class="map-container"></div>
 
-        <!-- Floating Legend Badge (Collapsible) -->
-        <div class="position-absolute bottom-0 start-0 m-2 m-md-3 p-2 p-md-3 bg-white bg-opacity-95 rounded-3 shadow-sm border" style="z-index: 1000; max-width: 250px;" id="mapLegendBox">
-            <div class="d-flex justify-content-between align-items-center cursor-pointer" id="btnToggleLegend" role="button" title="คลิกเพื่อย่อ/ขยายคำอธิบาย">
-                <span class="fw-bold small text-dark"><i class="bi bi-info-circle me-1 text-primary"></i> สัญลักษณ์ความเสี่ยง</span>
-                <i class="bi bi-chevron-down small text-muted ms-2" id="legendChevron"></i>
-            </div>
-            <div id="legendContent">
-                <div class="d-flex flex-column gap-1 small mt-2">
-                    <div class="d-flex align-items-center gap-2">
-                        <span style="width: 12px; height: 12px; border-radius: 50%; background: var(--risk-critical); display: inline-block;"></span>
-                        <span style="font-size: 0.8rem;">เสี่ยงสูงมาก (Critical)</span>
-                    </div>
-                    <div class="d-flex align-items-center gap-2">
-                        <span style="width: 12px; height: 12px; border-radius: 50%; background: var(--risk-high); display: inline-block;"></span>
-                        <span style="font-size: 0.8rem;">เสี่ยงสูง (High)</span>
-                    </div>
-                    <div class="d-flex align-items-center gap-2">
-                        <span style="width: 12px; height: 12px; border-radius: 50%; background: var(--risk-medium); display: inline-block;"></span>
-                        <span style="font-size: 0.8rem;">เสี่ยงปานกลาง (Medium)</span>
-                    </div>
-                    <div class="d-flex align-items-center gap-2">
-                        <span style="width: 12px; height: 12px; border-radius: 50%; background: var(--risk-low); display: inline-block;"></span>
-                        <span style="font-size: 0.8rem;">เสี่ยงต่ำ (Low)</span>
-                    </div>
-                    <div class="d-flex align-items-center gap-2">
-                        <span style="width: 12px; height: 12px; border-radius: 50%; background: var(--secondary-color); display: inline-block;"></span>
-                        <span style="font-size: 0.8rem;">ยังไม่เยี่ยม</span>
-                    </div>
+            <!-- Floating Legend Badge (Collapsible) -->
+            <div class="position-absolute bottom-0 start-0 m-2 m-md-3 p-2 p-md-3 bg-white bg-opacity-95 rounded-3 shadow-sm border" style="z-index: 1000; max-width: 250px;" id="mapLegendBox">
+                <div class="d-flex justify-content-between align-items-center cursor-pointer" id="btnToggleLegend" role="button" title="คลิกเพื่อย่อ/ขยายคำอธิบาย">
+                    <span class="fw-bold small text-dark"><i class="bi bi-info-circle me-1 text-primary"></i> สัญลักษณ์ความเสี่ยง</span>
+                    <i class="bi bi-chevron-down small text-muted ms-2" id="legendChevron"></i>
                 </div>
-                <div class="mt-2 pt-1 border-top text-muted" style="font-size: 0.75rem;" id="markerCountText">
-                    กำลังโหลดข้อมูล...
+                <div id="legendContent">
+                    <div class="d-flex flex-column gap-1 small mt-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <span style="width: 12px; height: 12px; border-radius: 50%; background: var(--risk-critical); display: inline-block;"></span>
+                            <span style="font-size: 0.8rem;">เสี่ยงสูงมาก</span>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span style="width: 12px; height: 12px; border-radius: 50%; background: var(--risk-high); display: inline-block;"></span>
+                            <span style="font-size: 0.8rem;">เสี่ยงสูง</span>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span style="width: 12px; height: 12px; border-radius: 50%; background: var(--risk-medium); display: inline-block;"></span>
+                            <span style="font-size: 0.8rem;">เสี่ยงปานกลาง</span>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span style="width: 12px; height: 12px; border-radius: 50%; background: var(--risk-low); display: inline-block;"></span>
+                            <span style="font-size: 0.8rem;">เสี่ยงต่ำ</span>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span style="width: 12px; height: 12px; border-radius: 50%; background: var(--secondary-color); display: inline-block;"></span>
+                            <span style="font-size: 0.8rem;">ยังไม่เยี่ยม</span>
+                        </div>
+                    </div>
+                    <div class="mt-2 pt-1 border-top text-muted" style="font-size: 0.75rem;" id="markerCountText">
+                        กำลังโหลดข้อมูล...
+                    </div>
                 </div>
             </div>
         </div>
+
+        <!-- Side Panel: Nearby / Unvisited Route List -->
+        <aside class="card border-0 shadow-sm rounded-4 map-nearby-panel">
+            <div class="card-header bg-white border-0 pt-3 px-3 pb-2">
+                <div class="d-flex justify-content-between align-items-center gap-2">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-signpost-split-fill text-primary me-1"></i>บ้านที่ยังไม่เยี่ยม</h6>
+                    <span class="badge rounded-pill bg-primary-subtle text-primary" id="nearbyCountBadge">0</span>
+                </div>
+                <p class="small text-muted mb-0 mt-1" id="nearbySubtitle">กด “ยังไม่เยี่ยมใกล้ฉัน” เพื่อเรียงจากระยะทางใกล้สุด</p>
+            </div>
+            <div class="card-body p-3 pt-2 map-nearby-list" id="nearbyList">
+                <div class="text-center text-muted small py-4">กำลังโหลดรายชื่อพิกัดบ้าน...</div>
+            </div>
+        </aside>
     </div>
 </div>
 
@@ -135,6 +159,103 @@ document.addEventListener('DOMContentLoaded', function() {
     let markersLayer = L.layerGroup().addTo(map);
     let userLocationMarker = null;
     let lastLoadedStudents = [];
+    let userCoords = null;
+    let markerById = new Map();
+
+    function formatDistanceLabel(meters) {
+        return meters >= 1000 ? (meters / 1000).toFixed(1) + ' กม.' : meters + ' ม.';
+    }
+
+    function renderNearbyPanel() {
+        const listEl = document.getElementById('nearbyList');
+        const badgeEl = document.getElementById('nearbyCountBadge');
+        const subEl = document.getElementById('nearbySubtitle');
+        if (!listEl) return;
+
+        let items = lastLoadedStudents
+            .map(s => {
+                const lat = parseFloat(s.latitude);
+                const lng = parseFloat(s.longitude);
+                if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+                const dist = userCoords ? calculateDistance(userCoords.latitude, userCoords.longitude, lat, lng) : null;
+                return { s, lat, lng, dist };
+            })
+            .filter(Boolean);
+
+        // Prioritize unvisited when showing all
+        const unvisited = items.filter(it => Number(it.s.visit_count) === 0);
+        const displayList = unvisited.length ? unvisited : items;
+        if (userCoords) {
+            displayList.sort((a, b) => (a.dist ?? Infinity) - (b.dist ?? Infinity));
+            if (subEl) subEl.textContent = 'เรียงลำดับจากระยะใกล้ตำแหน่งปัจจุบันของคุณ';
+        }
+        if (badgeEl) badgeEl.textContent = String(displayList.length);
+
+        listEl.textContent = '';
+        if (!displayList.length) {
+            const empty = document.createElement('div');
+            empty.className = 'text-center text-muted small py-4';
+            empty.textContent = 'ไม่พบพิกัดบ้านตามเงื่อนไขที่เลือก';
+            listEl.appendChild(empty);
+            return;
+        }
+
+        displayList.slice(0, 15).forEach((entry, idx) => {
+            const { s, lat, lng, dist } = entry;
+            const card = document.createElement('div');
+            card.className = 'nearby-item';
+
+            const head = document.createElement('div');
+            head.className = 'd-flex align-items-start gap-2';
+
+            const num = document.createElement('span');
+            num.className = 'nearby-rank';
+            num.textContent = String(idx + 1);
+
+            const body = document.createElement('div');
+            body.className = 'min-w-0 flex-grow-1';
+
+            const title = document.createElement('button');
+            title.type = 'button';
+            title.className = 'btn btn-link p-0 text-start fw-semibold text-dark text-decoration-none nearby-title';
+            title.textContent = (s.prefix || '') + (s.firstname || '') + ' ' + (s.lastname || '');
+            title.addEventListener('click', () => {
+                map.setView([lat, lng], 16);
+                markerById.get(Number(s.id))?.openPopup();
+            });
+
+            const meta = document.createElement('div');
+            meta.className = 'small text-muted text-truncate';
+            meta.textContent = (dist !== null ? `ห่าง ${formatDistanceLabel(dist)} · ` : '') + formatAddressLine(s);
+
+            body.appendChild(title);
+            body.appendChild(meta);
+            head.appendChild(num);
+            head.appendChild(body);
+
+            const actions = document.createElement('div');
+            actions.className = 'd-flex gap-1 mt-2';
+
+            if (s.navigation_url) {
+                const navBtn = document.createElement('a');
+                navBtn.href = s.navigation_url;
+                navBtn.target = '_blank';
+                navBtn.rel = 'noopener noreferrer';
+                navBtn.className = 'btn btn-sm btn-outline-secondary flex-grow-1';
+                navBtn.innerHTML = '<i class="bi bi-sign-turn-right-fill me-1"></i>นำทาง';
+                actions.appendChild(navBtn);
+            }
+            const visitBtn = document.createElement('a');
+            visitBtn.href = '<?= $baseUrl ?>/visits/create/' + Number(s.id);
+            visitBtn.className = 'btn btn-sm btn-primary flex-grow-1';
+            visitBtn.innerHTML = '<i class="bi bi-house-heart-fill me-1"></i>เยี่ยมบ้าน';
+            actions.appendChild(visitBtn);
+
+            card.appendChild(head);
+            card.appendChild(actions);
+            listEl.appendChild(card);
+        });
+    }
 
     function escHtml(value) {
         return String(value ?? '').replace(/[&<>"']/g, ch => ({
@@ -184,6 +305,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     async function loadMarkers() {
         markersLayer.clearLayers();
+        markerById.clear();
         document.getElementById('markerCountText').innerText = 'กำลังโหลดข้อมูล...';
 
         const termId = document.getElementById('filterTerm').value;
@@ -251,11 +373,13 @@ document.addEventListener('DOMContentLoaded', function() {
                         </div>
                     `;
 
-                    L.marker([lat, lng], { icon: icon })
+                    const m = L.marker([lat, lng], { icon: icon })
                         .bindPopup(popupContent)
                         .addTo(markersLayer);
+                    markerById.set(Number(s.id), m);
                 });
 
+                renderNearbyPanel();
                 if (latLngs.length > 0) {
                     // Keep a useful overview even for one home or identical coordinates.
                     map.fitBounds(latLngs, { padding: [40, 40], maxZoom: 15 });
@@ -266,11 +390,26 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    // Apply Filter Button
+    // Apply Filter Button & Quick Chips
     document.getElementById('btnApplyFilter').addEventListener('click', loadMarkers);
+    document.querySelectorAll('[data-map-chip]').forEach(chip => {
+        chip.addEventListener('click', () => {
+            document.querySelectorAll('[data-map-chip]').forEach(c => c.classList.remove('active'));
+            chip.classList.add('active');
+            const mode = chip.dataset.mapChip;
+            const visitSel = document.getElementById('filterVisitStatus');
+            const riskSel = document.getElementById('filterRisk');
+            if (mode === 'all') { visitSel.value = ''; riskSel.value = ''; }
+            else if (mode === 'not_visited') { visitSel.value = 'not_visited'; riskSel.value = ''; }
+            else if (mode === 'visited') { visitSel.value = 'visited'; riskSel.value = ''; }
+            else if (mode === 'high_risk') { visitSel.value = ''; riskSel.value = 'high'; }
+            loadMarkers();
+        });
+    });
 
     async function showUserLocation() {
         const pos = await getCurrentPosition();
+        userCoords = pos;
         if (userLocationMarker) {
             userLocationMarker.setLatLng([pos.latitude, pos.longitude]);
         } else {
@@ -283,6 +422,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 fillOpacity: 0.9
             }).bindPopup('<strong>ตำแหน่งปัจจุบันของคุณ</strong>').addTo(map);
         }
+        renderNearbyPanel();
         return pos;
     }
 

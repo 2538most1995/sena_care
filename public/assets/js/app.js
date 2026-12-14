@@ -11,15 +11,17 @@ document.addEventListener('DOMContentLoaded', function () {
     initGlobalSearchShortcut();
     initLightbox();
     initTooltips();
-    initThaiDateTimePickers();
     initGraduateSearch();
     initGraduatePanel();
     initBackLinks();
     initStudentPhones();
     initVisitRoundSelection();
     initVisitForm();
+    initThaiDateTimePickers();
     initFilterableSelects();
     initClickableRows();
+    initQuickTagChips();
+    initGraduateChips();
     document.getElementById('termFilter')?.addEventListener('change', async function () {
         const body = new URLSearchParams({term_id:this.value});
         try {
@@ -181,6 +183,7 @@ function initVisitForm() {
 
     for (const input of form.querySelectorAll('.photo-input')) {
         const preview = form.querySelector('#' + input.dataset.preview + ' img');
+        const dropzone = input.closest('.photo-dropzone');
         let objectUrl;
         input.addEventListener('change', () => {
             if (objectUrl) URL.revokeObjectURL(objectUrl);
@@ -188,6 +191,7 @@ function initVisitForm() {
             if (objectUrl) preview.src = objectUrl;
             else preview.removeAttribute('src');
             preview.classList.toggle('d-none', !objectUrl);
+            dropzone?.classList.toggle('has-image', Boolean(objectUrl));
         });
     }
 
@@ -1034,7 +1038,7 @@ function initTooltips() {
  * The visible input shows Thai text (พ.ศ.); the hidden input carries YYYY-MM-DDTHH:mm.
  */
 function initThaiDateTimePickers() {
-    const inputs = document.querySelectorAll('.thai-datetime');
+    const inputs = document.querySelectorAll('.thai-datetime, .thai-date');
     if (!inputs.length) return;
 
     const MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
@@ -1072,6 +1076,7 @@ function initThaiDateTimePickers() {
 
     const titleEl = pop.querySelector('.tdp-title');
     const gridEl = pop.querySelector('.tdp-grid');
+    const timeRow = pop.querySelector('.tdp-time');
     const hourEl = pop.querySelector('.tdp-hour');
     const minEl = pop.querySelector('.tdp-min');
 
@@ -1082,6 +1087,7 @@ function initThaiDateTimePickers() {
     }
 
     let active = null;
+    let dateOnly = false;
     let viewY = 0, viewM = 0;
     let selY = null, selM = null, selD = null;
 
@@ -1089,13 +1095,21 @@ function initThaiDateTimePickers() {
 
     function parseValue(v) {
         if (!v) return null;
-        const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(v);
-        return m ? { y: +m[1], m: +m[2] - 1, d: +m[3], h: +m[4], mi: +m[5] } : null;
+        const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(v);
+        return m ? { y: +m[1], m: +m[2] - 1, d: +m[3], h: m[4] !== undefined ? +m[4] : 8, mi: m[5] !== undefined ? +m[5] : 0 } : null;
     }
 
     function formatThai(y, m, d, h, mi) {
+        if (dateOnly) return d + ' ' + MONTHS[m] + ' ' + (y + 543);
         return d + ' ' + MONTHS_SHORT[m] + ' ' + (y + 543) + ' ' + pad(h) + ':' + pad(mi) + ' น.';
     }
+
+    // Sync any date-only visible inputs if a restored draft changed the hidden ISO value
+    document.querySelectorAll('.thai-date').forEach(function (inp) {
+        const hidden = document.getElementById(inp.dataset.target);
+        const parsed = parseValue(hidden ? hidden.value : '');
+        if (parsed) inp.value = parsed.d + ' ' + MONTHS[parsed.m] + ' ' + (parsed.y + 543);
+    });
 
     function render() {
         titleEl.textContent = MONTHS[viewM] + ' ' + (viewY + 543);
@@ -1115,13 +1129,19 @@ function initThaiDateTimePickers() {
             b.textContent = String(d);
             if (d === today.getDate() && viewM === today.getMonth() && viewY === today.getFullYear()) b.classList.add('is-today');
             if (selY === viewY && selM === viewM && selD === d) b.classList.add('is-selected');
-            b.addEventListener('click', function () { selY = viewY; selM = viewM; selD = d; render(); });
+            b.addEventListener('click', function () {
+                selY = viewY; selM = viewM; selD = d;
+                if (dateOnly) commit();
+                else render();
+            });
             gridEl.appendChild(b);
         }
     }
 
     function open(input) {
         active = input;
+        dateOnly = input.classList.contains('thai-date');
+        if (timeRow) timeRow.classList.toggle('d-none', dateOnly);
         const target = document.getElementById(input.dataset.target);
         const parsed = parseValue(target ? target.value : '');
         const now = new Date();
@@ -1155,15 +1175,19 @@ function initThaiDateTimePickers() {
     function commit() {
         if (!active || selY === null) { close(); return; }
         const h = +hourEl.value, mi = +minEl.value;
-        const iso = selY + '-' + pad(selM + 1) + '-' + pad(selD) + 'T' + pad(h) + ':' + pad(mi);
+        const isoDate = selY + '-' + pad(selM + 1) + '-' + pad(selD);
+        const iso = dateOnly ? isoDate : (isoDate + 'T' + pad(h) + ':' + pad(mi));
         const hidden = document.getElementById(active.dataset.target);
-        if (hidden) hidden.value = iso;
+        if (hidden) {
+            hidden.value = iso;
+            hidden.dispatchEvent(new Event('change', { bubbles: true }));
+        }
         active.value = formatThai(selY, selM, selD, h, mi);
         close();
     }
 
     document.addEventListener('click', function (e) {
-        const trigger = e.target.closest('.thai-datetime');
+        const trigger = e.target.closest('.thai-datetime, .thai-date');
         if (trigger) {
             e.preventDefault();
             open(trigger);
@@ -1194,7 +1218,10 @@ function initThaiDateTimePickers() {
         if (act.dataset.act === 'clear') {
             if (active) {
                 const hidden = document.getElementById(active.dataset.target);
-                if (hidden) hidden.value = '';
+                if (hidden) {
+                    hidden.value = '';
+                    hidden.dispatchEvent(new Event('change', { bubbles: true }));
+                }
                 active.value = '';
             }
             close();
@@ -1203,11 +1230,52 @@ function initThaiDateTimePickers() {
             viewY = n.getFullYear(); viewM = n.getMonth();
             selY = n.getFullYear(); selM = n.getMonth(); selD = n.getDate();
             hourEl.value = String(n.getHours()); minEl.value = String(Math.floor(n.getMinutes() / 5) * 5);
-            render();
+            if (dateOnly) commit();
+            else render();
         } else if (act.dataset.act === 'ok') {
             commit();
         }
     });
+}
+
+/**
+ * Quick observation tag chips (append phrase to visit form textarea without duplicating)
+ */
+function initQuickTagChips() {
+    document.addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-quick-tag]');
+        if (!btn) return;
+        const target = document.getElementById(btn.dataset.quickTarget || '');
+        const tag = btn.dataset.quickTag || '';
+        if (!target || !tag) return;
+        const current = target.value.trim();
+        if (!current.includes(tag)) {
+            target.value = current ? (current + ' · ' + tag) : tag;
+            target.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        btn.classList.add('is-added');
+        target.focus();
+    });
+}
+
+/**
+ * 1-tap tracking status chips on /graduates synced with #gradTrack select
+ */
+function initGraduateChips() {
+    const select = document.getElementById('gradTrack');
+    const chips = document.querySelectorAll('[data-grad-chip]');
+    if (!select || !chips.length) return;
+    function sync() {
+        chips.forEach(chip => chip.classList.toggle('active', chip.dataset.gradChip === select.value));
+    }
+    chips.forEach(chip => {
+        chip.addEventListener('click', () => {
+            select.value = chip.dataset.gradChip;
+            sync();
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    });
+    select.addEventListener('change', sync);
 }
 
 /**

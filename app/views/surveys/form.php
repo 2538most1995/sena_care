@@ -51,11 +51,13 @@
 
 <?php if ($survey): ?><div class="alert alert-success">สำรวจล่าสุดครั้งที่ <?= (int)$survey['revision'] ?> · ผู้บันทึก <?= e(($survey['firstname'] ?? '').' '.($survey['lastname'] ?? '')) ?> · <?= e(thaiDateTime($survey['surveyed_at'])) ?></div><?php endif; ?>
 <?php if (!$readOnly): ?>
-<form method="post" action="<?= e(url('surveys/'.$student['id'].'?term_id='.$termId)) ?>" class="card border-0 shadow-sm"><div class="card-body p-3 p-md-4">
+<form method="post" action="<?= e(url('surveys/'.$student['id'].'?term_id='.$termId)) ?>" class="card border-0 shadow-sm rounded-4"><div class="card-body p-3 p-md-4">
 <?= csrfField() ?><input type="hidden" name="term_id" value="<?= $termId ?>"><input type="hidden" name="revision" value="<?= $surveyRevision ?>">
 <?php include APP_ROOT.'/app/views/assessments/fields.php'; ?>
-<label class="form-label" for="surveyNote">บันทึกเพิ่มเติมของการสำรวจ (ถ้ามี)</label><textarea class="form-control mb-4" id="surveyNote" name="note" maxlength="10000" rows="3"><?= e(is_string($draft['note'] ?? null) ? $draft['note'] : ($survey['note'] ?? '')) ?></textarea>
-<button type="submit" class="btn btn-primary w-100 py-2"><i class="bi bi-check2-circle me-1"></i>บันทึกการสำรวจครั้งใหม่</button>
+<label class="form-label fw-semibold" for="surveyNote">บันทึกเพิ่มเติมของการสำรวจ (ถ้ามี)</label><textarea class="form-control mb-4" id="surveyNote" name="note" maxlength="10000" rows="3" placeholder="เช่น ทำงานกะเช้า สะดวกมาพบกลุ่มวันอาทิตย์ หรือต้องการรับใบงานผ่าน LINE"><?= e(is_string($draft['note'] ?? null) ? $draft['note'] : ($survey['note'] ?? '')) ?></textarea>
+<div class="sticky-submit-bar">
+    <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold"><i class="bi bi-check2-circle me-1"></i>บันทึกการสำรวจครั้งใหม่</button>
+</div>
 </div></form>
 <?php elseif (!$surveyHistory): ?>
 <p class="text-muted">ยังไม่มีประวัติการสำรวจในภาคเรียนนี้</p>

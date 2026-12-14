@@ -1,16 +1,22 @@
-<?php if (!defined('APP_ROOT')) die(); $section=null; ?>
+<?php if (!defined('APP_ROOT')) die(); $section=null; $sectionIndex=0; ?>
 <?php foreach ($questions as $q): $value=$answersMap[$q['id']]??null;
 $required = $q['required'] && empty($assessmentOptional);
-if ($q['section_name']!==$section): $section=$q['section_name']; ?>
-<h5 class="mt-4 mb-3 text-primary"><?= e($section) ?></h5>
+if ($q['section_name']!==$section): $section=$q['section_name']; $sectionIndex++; ?>
+<div class="survey-section-head <?= $sectionIndex > 1 ? 'mt-4 pt-3 border-top' : '' ?>">
+    <span class="survey-section-num"><?= $sectionIndex ?></span>
+    <h5 class="fw-bold mb-0 text-primary"><?= e($section) ?></h5>
+</div>
 <?php endif; ?>
-<fieldset class="mb-4"><legend class="fs-6 fw-semibold"><?= e($q['question_text']) ?> <?= $required?'<span class="text-danger">*</span>':'' ?></legend>
+<fieldset class="survey-question-block mb-4"><legend class="fs-6 fw-semibold mb-2"><?= e($q['question_text']) ?> <?= $required?'<span class="text-danger">*</span>':'' ?></legend>
 <?php if (in_array($q['question_type'],['radio','checkbox','yes_no'],true)):
     $options=$q['question_type']==='yes_no'?['ใช่','ไม่ใช่']:(json_decode($q['options_json']??'[]',true)?:[]);
     $selected=$q['question_type']==='checkbox'?(is_array($value)?$value:(json_decode($value??'[]',true)?:[])):[$value]; ?>
-    <div class="d-flex flex-wrap gap-2 gap-sm-3">
+    <div class="survey-choice-grid">
     <?php foreach($options as $i=>$option): $inputId='sq_'.$q['id'].'_'.$i; ?>
-    <div class="form-check"><input class="form-check-input" type="<?= $q['question_type']==='checkbox'?'checkbox':'radio' ?>" name="answers[<?= e($q['id']) ?>]<?= $q['question_type']==='checkbox'?'[]':'' ?>" id="<?= e($inputId) ?>" value="<?= e($option) ?>" <?= in_array($option,$selected,true)?'checked':'' ?> <?= $required&&$q['question_type']!=='checkbox'?'required':'' ?>><label class="form-check-label" for="<?= e($inputId) ?>"><?= e($option) ?></label></div>
+    <label class="survey-choice-tile" for="<?= e($inputId) ?>">
+        <input class="form-check-input" type="<?= $q['question_type']==='checkbox'?'checkbox':'radio' ?>" name="answers[<?= e($q['id']) ?>]<?= $q['question_type']==='checkbox'?'[]':'' ?>" id="<?= e($inputId) ?>" value="<?= e($option) ?>" <?= in_array($option,$selected,true)?'checked':'' ?> <?= $required&&$q['question_type']!=='checkbox'?'required':'' ?>>
+        <span class="survey-choice-label"><?= e($option) ?></span>
+    </label>
     <?php endforeach; ?></div>
 <?php elseif ($q['question_type']==='select'): ?>
 <select aria-label="<?= e($q['question_text']) ?>" name="answers[<?= e($q['id']) ?>]" class="form-select" <?= $required?'required':'' ?>>

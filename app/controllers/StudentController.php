@@ -48,9 +48,15 @@ class StudentController
             'teacher_id'   => isTeacher() ? currentUserId() : ($_GET['teacher_id'] ?? ''),
             'visit_status' => $_GET['visit_status'] ?? '',
             'risk_level'   => $_GET['risk_level'] ?? '',
+            'gps_status'   => $_GET['gps_status'] ?? '',
         ];
 
         $studentsData = $this->studentModel->getAll($filters, $page, $perPage);
+        $rosterSummary = $this->studentModel->rosterSummary(
+            (int)$filters['term_id'],
+            isTeacher() ? currentUserId() : null,
+            !empty($filters['center_id']) ? (int)$filters['center_id'] : null
+        );
         $terms = $this->termModel->getActiveTerms();
         $centers = $this->centerModel->getActive();
         $teachers = $this->userModel->getTeachers(isSuperAdmin() ? null : currentOrganizationId());

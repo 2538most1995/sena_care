@@ -11,8 +11,10 @@ class SurveyController
         $termId=(int)($_GET['term_id']??currentTermId()??($terms[0]['id']??0));
         $page=max(1,(int)($_GET['page']??1));
         $filters=['term_id'=>$termId,'search'=>trim($_GET['search']??''),'teacher_id'=>isTeacher()?currentUserId():null,'survey_status'=>$_GET['survey_status']??'','center_id'=>(int)($_GET['center_id']??0),'level'=>$_GET['level']??''];
-        $roster=(new Student())->getAll($filters+['activity'=>'survey'],$page,20);
-        $centers=(new LearningCenter())->forStudentRoster($termId,$filters['teacher_id']);
+        $studentModel = new Student();
+        $roster = $studentModel->getAll($filters + ['activity' => 'survey'], $page, 20);
+        $rosterSummary = $studentModel->rosterSummary($termId, $filters['teacher_id'] ?: null, $filters['center_id'] ?: null);
+        $centers = (new LearningCenter())->forStudentRoster($termId, $filters['teacher_id']);
         $pageTitle='สำรวจผู้เรียนรายบุคคล'; $currentPage='surveys';
         include APP_ROOT.'/app/views/layouts/header.php';
         include APP_ROOT.'/app/views/surveys/index.php';

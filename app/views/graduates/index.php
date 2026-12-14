@@ -15,7 +15,16 @@
         <?php endif; ?>
     </div>
 
-    <form method="get" id="graduateFilters" action="<?= e(url('graduates')) ?>" class="card card-body border-0 shadow-sm mb-4">
+    <!-- 1-Tap Graduate Tracking Chips -->
+    <div class="filter-chips mb-3" role="group" aria-label="กรองสถานะติดตามผู้สำเร็จการศึกษา">
+        <?php foreach (['untracked' => 'ยังไม่ติดตาม', 'tracked' => 'ติดตามแล้ว', '' => 'ทั้งหมด'] as $chipVal => $chipLabel): ?>
+        <button type="button" class="filter-chip <?= $filters['tracking_status'] === $chipVal ? 'active' : '' ?>" data-grad-chip="<?= e($chipVal) ?>">
+            <span><?= e($chipLabel) ?></span>
+        </button>
+        <?php endforeach; ?>
+    </div>
+
+    <form method="get" id="graduateFilters" action="<?= e(url('graduates')) ?>" class="card card-body border-0 shadow-sm rounded-4 mb-4">
         <div class="row g-2 align-items-end">
             <div class="col-6 col-md-2">
                 <label class="form-label small" for="gradTerm">ภาคเรียนที่สำเร็จ</label>

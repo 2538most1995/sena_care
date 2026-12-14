@@ -91,31 +91,54 @@ $distMeters = isset($visit['distance_from_home']) ? (int)$visit['distance_from_h
                         <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-calendar-check text-primary me-2"></i>2. วันที่ วิธีติดตาม และหลักฐาน</h5>
                     </div>
                     <div class="card-body p-4">
+                        <?php
+                        $visitTypes = [
+                            'home_visit'     => ['bi-house-heart-fill', 'ลงพื้นที่จริง'],
+                            'phone'          => ['bi-telephone-fill', 'โทรศัพท์'],
+                            'line'           => ['bi-chat-dots-fill', 'LINE'],
+                            'at_center'      => ['bi-building', 'พบที่ ศกร.'],
+                            'parent_meeting' => ['bi-people-fill', 'ประชุมผู้ปกครอง'],
+                            'online'         => ['bi-camera-video-fill', 'ออนไลน์'],
+                        ];
+                        $riskOptions = [
+                            'low'      => ['เสี่ยงต่ำ', 'ปกติ เรียบร้อยดี', 'risk-opt-low'],
+                            'medium'   => ['ปานกลาง', 'มีอุปสรรคเล็กน้อย', 'risk-opt-medium'],
+                            'high'     => ['เสี่ยงสูง', 'ต้องช่วยเหลือ', 'risk-opt-high'],
+                            'critical' => ['สูงมาก', 'เร่งด่วน', 'risk-opt-critical'],
+                        ];
+                        ?>
                         <div class="mb-3">
-                            <label class="form-label small fw-semibold">วันที่เยี่ยม <span class="text-danger">*</span></label>
-                            <input type="date" name="visit_date" class="form-control" value="<?= e($visit['visit_date']) ?>" required>
+                            <label class="form-label small fw-semibold" for="visitEditDateDisplay">วันที่เยี่ยม (ปฏิทิน พ.ศ.) <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-white border-end-0"><i class="bi bi-calendar3 text-primary"></i></span>
+                                <input type="text" id="visitEditDateDisplay" class="form-control border-start-0 thai-date" data-target="visitEditDateIso" readonly value="<?= e(thaiDate($visit['visit_date'])) ?>" required>
+                            </div>
+                            <input type="hidden" id="visitEditDateIso" name="visit_date" value="<?= e($visit['visit_date']) ?>">
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label small fw-semibold">ประเภทการติดตาม</label>
-                            <select name="visit_type" class="form-select">
-                                <option value="home_visit" <?= $visit['visit_type'] === 'home_visit' ? 'selected' : '' ?>>ลงพื้นที่เยี่ยมบ้านจริง</option>
-                                <option value="phone" <?= $visit['visit_type'] === 'phone' ? 'selected' : '' ?>>ติดต่อทางโทรศัพท์</option>
-                                <option value="line" <?= $visit['visit_type'] === 'line' ? 'selected' : '' ?>>ติดต่อผ่าน LINE</option>
-                                <option value="at_center" <?= $visit['visit_type'] === 'at_center' ? 'selected' : '' ?>>พบที่ ศกร.ตำบล</option>
-                                <option value="parent_meeting" <?= $visit['visit_type'] === 'parent_meeting' ? 'selected' : '' ?>>ประชุมผู้ปกครอง</option>
-                                <option value="online" <?= $visit['visit_type'] === 'online' ? 'selected' : '' ?>>พบกลุ่มออนไลน์</option>
-                            </select>
+                            <div class="visit-type-pills" role="radiogroup" aria-label="ประเภทการติดตาม">
+                                <?php foreach ($visitTypes as $val => [$icon, $label]): ?>
+                                <label class="visit-type-pill">
+                                    <input type="radio" name="visit_type" value="<?= e($val) ?>" <?= ($visit['visit_type'] ?? 'home_visit') === $val ? 'checked' : '' ?>>
+                                    <span><i class="bi <?= e($icon) ?> me-1"></i><?= e($label) ?></span>
+                                </label>
+                                <?php endforeach; ?>
+                            </div>
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label small fw-semibold">ระดับความเสี่ยงที่ประเมิน <span class="text-danger">*</span></label>
-                            <select name="risk_level" class="form-select fw-bold" required>
-                                <option value="low" class="text-success" <?= $visit['risk_level'] === 'low' ? 'selected' : '' ?>>เสี่ยงต่ำ (Low) - ปกติ เรียบร้อยดี</option>
-                                <option value="medium" class="text-warning" <?= $visit['risk_level'] === 'medium' ? 'selected' : '' ?>>เสี่ยงปานกลาง (Medium) - มีอุปสรรคเล็กน้อย</option>
-                                <option value="high" class="text-orange" <?= $visit['risk_level'] === 'high' ? 'selected' : '' ?>>เสี่ยงสูง (High) - ต้องการการช่วยเหลือ</option>
-                                <option value="critical" class="text-danger" <?= $visit['risk_level'] === 'critical' ? 'selected' : '' ?>>เสี่ยงสูงมาก (Critical) - เสี่ยงหลุดจากระบบเร่งด่วน</option>
-                            </select>
+                            <div class="risk-card-grid" role="radiogroup" aria-label="ระดับความเสี่ยง">
+                                <?php foreach ($riskOptions as $val => [$title, $desc, $cls]): ?>
+                                <label class="risk-card-option <?= e($cls) ?>">
+                                    <input type="radio" name="risk_level" value="<?= e($val) ?>" <?= ($visit['risk_level'] ?? 'low') === $val ? 'checked' : '' ?> required>
+                                    <span class="risk-opt-title"><?= e($title) ?></span>
+                                    <span class="risk-opt-desc"><?= e($desc) ?></span>
+                                </label>
+                                <?php endforeach; ?>
+                            </div>
                         </div>
 
                         <!-- Existing Photos -->
@@ -182,8 +205,13 @@ $distMeters = isset($visit['distance_from_home']) ? (int)$visit['distance_from_h
                                 <input type="text" name="followup_title" class="form-control" value="<?= e($followup['title'] ?? '') ?>" placeholder="เช่น ประสานขอรับทุนการศึกษา, ตรวจสอบการส่งงาน...">
                             </div>
                             <div class="mb-3">
-                                <label class="form-label small fw-semibold">วันที่ครบกำหนดติดตาม</label>
-                                <input type="date" name="next_followup_date" class="form-control" value="<?= e($visit['next_followup_date'] ?? date('Y-m-d', strtotime('+14 days'))) ?>">
+                                <?php $editNextFollowup = $visit['next_followup_date'] ?? date('Y-m-d', strtotime('+14 days')); ?>
+                                <label class="form-label small fw-semibold" for="editNextFollowupDisplay">วันที่ครบกำหนดติดตาม (พ.ศ.)</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-white border-end-0"><i class="bi bi-calendar-event text-primary"></i></span>
+                                    <input type="text" id="editNextFollowupDisplay" class="form-control border-start-0 thai-date" data-target="editNextFollowupIso" readonly value="<?= e(thaiDate($editNextFollowup)) ?>">
+                                </div>
+                                <input type="hidden" id="editNextFollowupIso" name="next_followup_date" value="<?= e($editNextFollowup) ?>">
                             </div>
                         </div>
                     </div>
@@ -202,9 +230,9 @@ $distMeters = isset($visit['distance_from_home']) ? (int)$visit['distance_from_h
                     <div class="card-body p-4">
                         <?php include __DIR__ . '/_observations.php'; ?>
 
-                        <div class="d-flex justify-content-end gap-2">
+                        <div class="d-flex justify-content-end gap-2 visit-actions sticky-submit-bar">
                             <a href="<?= $baseUrl ?>/visits/<?= $visit['id'] ?>" class="btn btn-outline-secondary px-4">ยกเลิก</a>
-                            <button type="submit" class="btn btn-success px-5 fw-bold">
+                            <button type="submit" class="btn btn-primary px-5 fw-semibold">
                                 <i class="bi bi-check2-circle me-1"></i> บันทึกการแก้ไข
                             </button>
                         </div>

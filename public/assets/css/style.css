@@ -2857,3 +2857,620 @@ a.stat-card-link:focus-visible {
         transform: none !important;
     }
 }
+
+/* ============================================================
+   19. Teacher-First Minimal UI — Hero Banner, Filter Chips,
+       Priority Queue, 48px Survey Tiles, 3-Step Field Form,
+       Map Nearby Panel & Actionable Followup Checklist
+   ============================================================ */
+
+/* Teacher Welcome Hero Banner */
+.teacher-hero-banner {
+    background: linear-gradient(135deg, var(--primary-color) 0%, #074c7a 100%);
+    color: var(--on-primary);
+    border-radius: var(--radius-lg);
+    padding: 1.35rem 1.5rem;
+    box-shadow: 0 12px 30px rgba(4, 57, 94, 0.16);
+}
+
+.teacher-hero-banner h3 {
+    font-size: clamp(1.15rem, 2vw, 1.45rem);
+    line-height: 1.35;
+}
+
+.hero-status-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.3rem 0.75rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.hero-status-pill.is-open {
+    background: rgba(112, 162, 136, 0.28);
+    border-color: rgba(164, 214, 187, 0.45);
+    color: #f0faf4;
+}
+
+.hero-status-pill.is-closed {
+    background: rgba(213, 137, 111, 0.28);
+    border-color: rgba(237, 203, 191, 0.45);
+    color: #fff5f2;
+}
+
+.hero-ghost-btn {
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    color: #ffffff;
+    font-weight: 600;
+}
+
+.hero-ghost-btn:hover {
+    background: rgba(255, 255, 255, 0.24);
+    border-color: rgba(255, 255, 255, 0.45);
+    color: #ffffff;
+}
+
+/* Dual Progress Strip Cards */
+.progress-strip-card {
+    display: block;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.1rem 1.25rem;
+    text-decoration: none;
+    color: inherit;
+    box-shadow: var(--shadow-card);
+    transition: transform 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out), border-color 0.18s var(--ease);
+}
+
+.progress-strip-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-card-hover);
+    border-color: var(--bs-primary-border-subtle);
+    color: inherit;
+}
+
+/* 1-Tap Quick Filter Chips */
+.filter-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.45rem 0.9rem;
+    min-height: 38px;
+    border-radius: 999px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text-body);
+    font-size: 0.86rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.filter-chip:hover {
+    background: var(--primary-soft);
+    border-color: var(--bs-primary-border-subtle);
+    color: var(--primary-ink);
+}
+
+.filter-chip.active {
+    background: var(--primary-color);
+    border-color: var(--primary-color);
+    color: var(--on-primary);
+}
+
+.filter-chip.active i {
+    color: var(--on-primary) !important;
+}
+
+.filter-chip .chip-cnt {
+    font-size: 0.76rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    background: var(--primary-subtle);
+    color: var(--primary-ink);
+}
+
+.filter-chip.active .chip-cnt {
+    background: rgba(255, 255, 255, 0.22);
+    color: var(--on-primary);
+}
+
+@media (max-width: 767.98px) {
+    .filter-chips {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding-bottom: 0.25rem;
+        -webkit-overflow-scrolling: touch;
+    }
+}
+
+/* Priority Queue Rows on Dashboard */
+.priority-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.priority-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    padding: 0.85rem 1rem;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--surface-muted);
+    transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+
+.priority-row:hover {
+    background: var(--primary-soft);
+    border-color: var(--bs-primary-border-subtle);
+}
+
+.priority-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    flex-shrink: 0;
+}
+
+@media (max-width: 767.98px) {
+    .priority-actions {
+        width: 100%;
+    }
+    .priority-actions .btn {
+        flex: 1 1 auto;
+        min-height: 38px;
+    }
+}
+
+/* 48px Tappable Survey Choice Tiles */
+.survey-section-head {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    margin-bottom: 1rem;
+}
+
+.survey-section-num {
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    background: var(--primary-subtle);
+    color: var(--primary-ink);
+    font-weight: 700;
+    font-size: 0.85rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.survey-choice-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+    gap: 0.55rem;
+}
+
+.survey-choice-tile {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 48px;
+    padding: 0.65rem 0.9rem;
+    border-radius: 12px;
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text-body);
+    font-size: 0.92rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 0.15s var(--ease), background-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.survey-choice-tile:hover {
+    border-color: var(--primary-color);
+    background: var(--primary-soft);
+}
+
+.survey-choice-tile .form-check-input {
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.survey-choice-tile:has(.form-check-input:checked) {
+    border-color: var(--primary-color);
+    background: var(--primary-subtle);
+    color: var(--primary-ink);
+    font-weight: 600;
+}
+
+/* 3-Step Visual Field Visit Stepper */
+.visit-stepper {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.visit-step-item {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.75rem 0.95rem;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    text-decoration: none;
+    color: var(--text);
+    box-shadow: var(--shadow-card);
+    transition: border-color 0.15s var(--ease), background-color 0.15s var(--ease);
+}
+
+.visit-step-item:hover,
+.visit-step-item.is-active {
+    border-color: var(--bs-primary-border-subtle);
+    background: var(--primary-soft);
+    color: var(--text);
+}
+
+.visit-step-num {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    background: var(--primary-color);
+    color: var(--on-primary);
+    font-weight: 700;
+    font-size: 0.85rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+@media (max-width: 767.98px) {
+    .visit-stepper {
+        grid-template-columns: 1fr;
+        gap: 0.5rem;
+    }
+}
+
+/* Big Tappable Camera/Photo Dropzones */
+.photo-dropzone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 132px;
+    padding: 0.85rem 0.65rem;
+    border-radius: 14px;
+    border: 1.5px dashed var(--border-strong);
+    background: var(--surface-muted);
+    text-align: center;
+    cursor: pointer;
+    overflow: hidden;
+    position: relative;
+    transition: border-color 0.18s var(--ease), background-color 0.18s var(--ease);
+}
+
+.photo-dropzone:hover {
+    border-color: var(--primary-color);
+    background: var(--primary-soft);
+}
+
+.photo-dropzone.has-image {
+    border-style: solid;
+    border-color: var(--success-color);
+    background: var(--success-subtle);
+    padding: 0.4rem;
+}
+
+.photo-dropzone-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 999px;
+    background: var(--primary-subtle);
+    color: var(--primary-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    margin-bottom: 0.4rem;
+}
+
+.photo-dropzone-preview img {
+    width: 100%;
+    max-height: 120px;
+    object-fit: cover;
+    border-radius: 10px;
+}
+
+.photo-dropzone.has-image .photo-dropzone-empty {
+    display: none;
+}
+
+/* Visual Visit-Type Pills */
+.visit-type-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+
+.visit-type-pill {
+    position: relative;
+    cursor: pointer;
+    margin: 0;
+}
+
+.visit-type-pill input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.visit-type-pill span {
+    display: inline-flex;
+    align-items: center;
+    min-height: 38px;
+    padding: 0.4rem 0.8rem;
+    border-radius: 999px;
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text-body);
+    font-size: 0.84rem;
+    font-weight: 600;
+    transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.visit-type-pill input:checked + span {
+    background: var(--primary-color);
+    border-color: var(--primary-color);
+    color: var(--on-primary);
+}
+
+.visit-type-pill input:focus-visible + span {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+/* 4 Color-Coded Tappable Risk Cards */
+.risk-card-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+}
+
+.risk-card-option {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    min-height: 68px;
+    padding: 0.6rem 0.5rem;
+    border-radius: 12px;
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface);
+    cursor: pointer;
+    transition: border-color 0.15s var(--ease), background-color 0.15s var(--ease), transform 0.15s var(--ease-out);
+}
+
+.risk-card-option input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.risk-opt-title {
+    font-weight: 700;
+    font-size: 0.9rem;
+    color: var(--text);
+}
+
+.risk-opt-desc {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+}
+
+.risk-opt-low:has(input:checked) {
+    border-color: var(--primary-color);
+    background: var(--primary-subtle);
+}
+.risk-opt-low:has(input:checked) .risk-opt-title { color: var(--primary-ink); }
+
+.risk-opt-medium:has(input:checked) {
+    border-color: var(--warning-color);
+    background: var(--warning-subtle);
+}
+.risk-opt-medium:has(input:checked) .risk-opt-title { color: var(--bs-warning-text-emphasis); }
+
+.risk-opt-high:has(input:checked) {
+    border-color: var(--danger-color);
+    background: var(--danger-subtle);
+}
+.risk-opt-high:has(input:checked) .risk-opt-title { color: var(--bs-danger-text-emphasis); }
+
+.risk-opt-critical:has(input:checked) {
+    border-color: var(--risk-critical);
+    background: var(--danger-subtle);
+}
+.risk-opt-critical:has(input:checked) .risk-opt-title { color: var(--risk-critical); }
+
+.risk-card-option:has(input:focus-visible) {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+/* Quick Observation Tag Chips */
+.quick-tag-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.28rem 0.65rem;
+    border-radius: 999px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-muted);
+    color: var(--text-body);
+    font-size: 0.78rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.quick-tag-chip:hover {
+    background: var(--primary-soft);
+    border-color: var(--bs-primary-border-subtle);
+    color: var(--primary-ink);
+}
+
+.quick-tag-chip.is-added {
+    background: var(--primary-subtle);
+    border-color: var(--primary-color);
+    color: var(--primary-ink);
+    font-weight: 600;
+}
+
+/* Sticky Submit Bar on Mobile Forms */
+@media (max-width: 991.98px) {
+    .sticky-submit-bar {
+        position: sticky;
+        bottom: calc(var(--bottom-nav-height) + 8px);
+        z-index: 20;
+        background: rgba(255, 255, 255, 0.96);
+        backdrop-filter: blur(6px);
+        padding: 0.75rem;
+        margin-inline: -0.75rem;
+        border-top: 1px solid var(--border);
+        border-radius: 12px;
+        box-shadow: 0 -4px 16px rgba(3, 29, 68, 0.08);
+    }
+}
+
+/* Map Workspace + Nearby Unvisited Side Panel */
+.map-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    align-items: start;
+}
+
+@media (min-width: 992px) {
+    .map-workspace {
+        grid-template-columns: minmax(0, 1.7fr) minmax(290px, 0.9fr);
+    }
+}
+
+.map-nearby-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    max-height: 520px;
+    overflow-y: auto;
+}
+
+.nearby-item {
+    padding: 0.75rem 0.85rem;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface-muted);
+    transition: border-color 0.15s var(--ease), background-color 0.15s var(--ease);
+}
+
+.nearby-item:hover {
+    border-color: var(--bs-primary-border-subtle);
+    background: var(--primary-soft);
+}
+
+.nearby-rank {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background: var(--primary-color);
+    color: var(--on-primary);
+    font-size: 0.75rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.nearby-title {
+    font-size: 0.9rem;
+    line-height: 1.3;
+}
+
+/* Actionable Followups Checklist */
+.followup-checklist {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.followup-task-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.85rem 1rem;
+    padding: 1rem 1.15rem;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    border-left-width: 4px;
+    background: var(--surface);
+    box-shadow: var(--shadow-card);
+}
+
+.followup-task-card.stripe-urgent { border-left-color: var(--danger-color); }
+.followup-task-card.stripe-normal { border-left-color: var(--warning-color); }
+.followup-task-card.stripe-done {
+    border-left-color: var(--success-color);
+    background: var(--surface-muted);
+    opacity: 0.86;
+}
+
+@media (max-width: 575.98px) {
+    .followup-task-actions {
+        width: 100%;
+    }
+    .followup-task-actions .btn {
+        width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .progress-strip-card,
+    .filter-chip,
+    .priority-row,
+    .survey-choice-tile,
+    .visit-step-item,
+    .photo-dropzone,
+    .visit-type-pill span,
+    .risk-card-option,
+    .quick-tag-chip,
+    .nearby-item {
+        transition: none !important;
+        transform: none !important;
+    }
+}

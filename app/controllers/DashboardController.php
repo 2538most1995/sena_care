@@ -43,6 +43,24 @@ class DashboardController
         // Get pending followups
         $pendingFollowups = $this->getPendingFollowups($userId, $role, 5);
 
+        // Priority students queue (unvisited / high risk first) for quick action
+        $priorityStudents = $this->getPriorityStudents($termId, $userId, $role, 6);
+
+        // Activity window summary for teachers
+        $teacherWindow = null;
+        if ($role === 'teacher') {
+            $centerId = currentLearningCenterId();
+            if (!$centerId && !empty($priorityStudents[0]['learning_center_id'])) {
+                $centerId = (int)$priorityStudents[0]['learning_center_id'];
+            }
+            if ($centerId) {
+                $teacherWindow = [
+                    'visit'  => centerActivityState($centerId, 'visit'),
+                    'survey' => centerActivityState($centerId, 'survey'),
+                ];
+            }
+        }
+
         // Get per-center progress summary for admins / executives
         $centerProgress = in_array($role, ['super_admin', 'admin', 'executive'], true)
             ? $this->getCenterProgress($termId)
@@ -219,6 +237,54 @@ class DashboardController
              JOIN students s ON f.student_id = s.id
              WHERE f.status IN ('pending','in_progress') AND f.deleted_at IS NULL{$filter}
              ORDER BY f.due_date ASC
+             LIMIT ?"
+        );
+        $stmt->execute($params);
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Get prioritized learners for quick action (high risk / unvisited / unsurveyed first)
+     */
+    private function getPriorityStudents(?int $termId, int $userId, string $role, int $limit = 6): array
+    {
+        if (!$termId) return [];
+        $teacherFilter = '';
+        $params = [$termId];
+
+        if ($role === 'teacher') {
+            $teacherFilter = ' AND (e.teacher_id = ? OR EXISTS(SELECT 1 FROM sdl_enrollment_teachers st WHERE st.enrollment_id=e.id AND st.teacher_id=?))';
+            $params[] = $userId;
+            $params[] = $userId;
+        }
+        $params[] = $limit;
+
+        $stmt = $this->pdo->prepare(
+            "SELECT s.id, s.student_code, s.prefix, s.firstname, s.lastname, s.nickname, s.phone,
+                    e.id AS enrollment_id, e.education_level, e.learning_center_id,
+                    lc.center_name,
+                    sa.house_no, sa.moo, sa.subdistrict, sa.latitude, sa.longitude,
+                    sr.risk_level,
+                    (SELECT COUNT(*) FROM home_visits hv WHERE hv.student_id = s.id AND hv.enrollment_id = e.id AND hv.status = 'completed') AS visit_count,
+                    (SELECT COUNT(*) FROM student_surveys ss WHERE ss.enrollment_id = e.id AND ss.cancelled_at IS NULL) AS survey_count
+             FROM enrollments e
+             JOIN students s ON s.id = e.student_id
+             LEFT JOIN learning_centers lc ON lc.id = e.learning_center_id
+             LEFT JOIN student_addresses sa ON sa.id = (
+                 SELECT MAX(a.id) FROM student_addresses a WHERE a.student_id = s.id AND a.address_type = 'home'
+             )
+             LEFT JOIN student_risks sr ON sr.id = (
+                 SELECT r.id FROM student_risks r WHERE r.student_id = s.id AND r.enrollment_id = e.id
+                 ORDER BY r.assessed_at DESC, r.id DESC LIMIT 1
+             )
+             WHERE e.academic_term_id = ? AND e.enrollment_status = 'active' AND s.deleted_at IS NULL
+               AND NOT EXISTS(SELECT 1 FROM sdl_links cs WHERE cs.entity='student' AND cs.local_id=s.id AND cs.source_present=0)
+               {$teacherFilter}
+             ORDER BY
+               CASE WHEN sr.risk_level IN ('critical','high') THEN 0 ELSE 1 END ASC,
+               CASE WHEN (SELECT COUNT(*) FROM home_visits hv WHERE hv.student_id = s.id AND hv.enrollment_id = e.id AND hv.status = 'completed') = 0 THEN 0 ELSE 1 END ASC,
+               CASE WHEN (SELECT COUNT(*) FROM student_surveys ss WHERE ss.enrollment_id = e.id AND ss.cancelled_at IS NULL) = 0 THEN 0 ELSE 1 END ASC,
+               s.firstname ASC
              LIMIT ?"
         );
         $stmt->execute($params);

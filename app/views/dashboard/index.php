@@ -4,11 +4,18 @@
  */
 if (!defined('APP_ROOT')) die();
 $baseUrl = rtrim((require APP_ROOT . '/app/config/config.php')['app_url'], '/');
+$user = currentUser();
+$notVisitedCount = max(0, (int)($stats['not_visited'] ?? 0));
+$totalStudents = (int)($stats['total_students'] ?? 0);
+$surveyPercent = $totalStudents > 0 ? round(((int)($stats['surveyed'] ?? 0) / $totalStudents) * 100, 1) : 0;
+$notSurveyedCount = max(0, $totalStudents - (int)($stats['surveyed'] ?? 0));
+$priorityStudents = $priorityStudents ?? [];
+$teacherWindow = $teacherWindow ?? null;
 ?>
 <div class="container-fluid px-3 px-md-4 py-3 dashboard-page">
 
     <!-- Dashboard Header -->
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
         <div>
             <h2 class="fw-bold mb-1 d-none d-md-block">
                 <i class="bi bi-grid-1x2-fill text-primary me-2"></i>แดชบอร์ด
@@ -29,6 +36,175 @@ $baseUrl = rtrim((require APP_ROOT . '/app/config/config.php')['app_url'], '/');
             </div>
         </div>
     </div>
+
+    <!-- Teacher-First Welcome Hero Banner -->
+    <div class="teacher-hero-banner mb-4">
+        <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+            <div>
+                <div class="small text-white-50 mb-1">
+                    <?= e(roleLabel(currentRole())) ?> · ภาคเรียน <?= e(currentTermName()) ?>
+                </div>
+                <h3 class="fw-bold text-white mb-2">
+                    สวัสดี <?= e($user['firstname'] ?? '') ?> —
+                    <?php if ($notVisitedCount > 0): ?>
+                        มีผู้เรียนรอเยี่ยม <?= number_format($notVisitedCount) ?> คน
+                    <?php else: ?>
+                        เยี่ยมบ้านครบทุกคนในภาคเรียนนี้แล้ว
+                    <?php endif; ?>
+                </h3>
+                <div class="d-flex flex-wrap gap-2">
+                    <?php if ($teacherWindow): ?>
+                        <?php $vOpen = !empty($teacherWindow['visit']['open']); $sOpen = !empty($teacherWindow['survey']['open']); ?>
+                        <span class="hero-status-pill <?= $vOpen ? 'is-open' : 'is-closed' ?>">
+                            <i class="bi <?= $vOpen ? 'bi-unlock-fill' : 'bi-lock-fill' ?> me-1"></i>
+                            <?= $vOpen ? 'เปิดรับเยี่ยมบ้าน' : 'ปิดรับเยี่ยมบ้านชั่วคราว' ?>
+                            <?php if ($vOpen && !empty($teacherWindow['visit']['close_at'])): ?>
+                                (ถึง <?= e(thaiDate($teacherWindow['visit']['close_at'], 'short')) ?>)
+                            <?php endif; ?>
+                        </span>
+                        <span class="hero-status-pill <?= $sOpen ? 'is-open' : 'is-closed' ?>">
+                            <i class="bi <?= $sOpen ? 'bi-clipboard2-check' : 'bi-lock-fill' ?> me-1"></i>
+                            <?= $sOpen ? 'เปิดรับแบบสำรวจ' : 'ปิดรับแบบสำรวจ' ?>
+                        </span>
+                    <?php else: ?>
+                        <span class="hero-status-pill is-open">
+                            <i class="bi bi-check-circle-fill me-1"></i>เยี่ยมแล้ว <?= number_format($stats['visited']) ?> / <?= number_format($totalStudents) ?> คน (<?= $stats['visit_percent'] ?>%)
+                        </span>
+                        <span class="hero-status-pill">
+                            <i class="bi bi-clipboard2-check me-1"></i>สำรวจแล้ว <?= number_format($stats['surveyed']) ?> คน (<?= $surveyPercent ?>%)
+                        </span>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 flex-shrink-0">
+                <a href="<?= e(url('visits?visit_status=not_visited')) ?>" class="btn btn-light text-primary fw-semibold px-3">
+                    <i class="bi bi-house-heart-fill me-1"></i>บันทึกเยี่ยมบ้าน
+                </a>
+                <a href="<?= e(url('map')) ?>" class="btn hero-ghost-btn px-3">
+                    <i class="bi bi-geo-alt-fill me-1"></i>หาบ้านใกล้ฉัน
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dual Progress Strip (Visit & Survey) -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-md-6">
+            <a href="<?= e(url('visits?visit_status=not_visited')) ?>" class="progress-strip-card">
+                <div class="d-flex justify-content-between align-items-baseline gap-2 mb-2">
+                    <span class="fw-semibold text-dark"><i class="bi bi-house-check-fill text-success me-2"></i>ความคืบหน้าการเยี่ยมบ้าน</span>
+                    <span class="fw-bold text-primary"><?= number_format($stats['visited']) ?> / <?= number_format($totalStudents) ?> คน <span class="badge bg-success-subtle text-success rounded-pill ms-1"><?= $stats['visit_percent'] ?>%</span></span>
+                </div>
+                <div class="progress mb-2" style="height:8px;">
+                    <div class="progress-bar bg-success" style="width:<?= min(100, (float)$stats['visit_percent']) ?>%"></div>
+                </div>
+                <div class="d-flex justify-content-between small text-muted">
+                    <span>เหลือยังไม่เยี่ยม <?= number_format($notVisitedCount) ?> คน</span>
+                    <span>เยี่ยมวันนี้ <?= number_format($stats['today_visits']) ?> รายการ</span>
+                </div>
+            </a>
+        </div>
+        <div class="col-12 col-md-6">
+            <a href="<?= e(url('surveys?survey_status=not_surveyed')) ?>" class="progress-strip-card">
+                <div class="d-flex justify-content-between align-items-baseline gap-2 mb-2">
+                    <span class="fw-semibold text-dark"><i class="bi bi-clipboard2-check-fill text-primary me-2"></i>ความคืบหน้าสำรวจผู้เรียน</span>
+                    <span class="fw-bold text-primary"><?= number_format($stats['surveyed']) ?> / <?= number_format($totalStudents) ?> คน <span class="badge bg-primary-subtle text-primary rounded-pill ms-1"><?= $surveyPercent ?>%</span></span>
+                </div>
+                <div class="progress mb-2" style="height:8px;">
+                    <div class="progress-bar bg-primary" style="width:<?= min(100, (float)$surveyPercent) ?>%"></div>
+                </div>
+                <div class="d-flex justify-content-between small text-muted">
+                    <span>เหลือยังไม่สำรวจ <?= number_format($notSurveyedCount) ?> คน</span>
+                    <span>เสี่ยงสูง <?= number_format($stats['high_risk']) ?> · รอติดตาม <?= number_format($stats['pending_followup']) ?></span>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <!-- Priority Queue: Actionable Learners First -->
+    <?php if (!empty($priorityStudents)): ?>
+    <div class="dashboard-card mb-4">
+        <div class="card-head">
+            <div>
+                <h6 class="fw-bold mb-0 d-flex align-items-center">
+                    <i class="bi bi-lightning-charge-fill text-warning me-2"></i>ผู้เรียนที่ควรดำเนินการก่อน
+                </h6>
+                <small class="text-muted">เรียงลำดับจากกลุ่มเสี่ยงสูง ผู้ที่ยังไม่เคยเยี่ยม และยังไม่สำรวจ</small>
+            </div>
+            <a href="<?= e(url('students?visit_status=not_visited')) ?>" class="btn btn-sm btn-outline-primary rounded-pill">
+                ดูทั้งหมด <i class="bi bi-arrow-right-short"></i>
+            </a>
+        </div>
+        <div class="card-body-custom">
+            <div class="priority-list">
+                <?php foreach ($priorityStudents as $ps): ?>
+                <?php
+                    $psName = trim(($ps['prefix'] ?? '') . ($ps['firstname'] ?? '') . ' ' . ($ps['lastname'] ?? ''));
+                    $psTel = phoneTelHref($ps['phone'] ?? '');
+                    $psNav = googleMapsUrl($ps['latitude'] ?? null, $ps['longitude'] ?? null);
+                    $psVisited = (int)($ps['visit_count'] ?? 0) > 0;
+                    $psSurveyed = (int)($ps['survey_count'] ?? 0) > 0;
+                    $psHighRisk = in_array($ps['risk_level'] ?? '', ['high', 'critical'], true);
+                    $psCanVisit = canCreateVisitForCenter((int)($ps['learning_center_id'] ?? 0));
+                    $psCanSurvey = canCreateSurveyForCenter((int)($ps['learning_center_id'] ?? 0));
+                    $addrParts = array_filter([
+                        !empty($ps['house_no']) ? 'บ้านเลขที่ ' . $ps['house_no'] : '',
+                        !empty($ps['moo']) ? 'หมู่ ' . $ps['moo'] : '',
+                        !empty($ps['subdistrict']) ? 'ต.' . $ps['subdistrict'] : '',
+                    ]);
+                ?>
+                <div class="priority-row">
+                    <div class="d-flex align-items-center gap-3 min-w-0">
+                        <div class="avatar avatar-sm flex-shrink-0 <?= $psHighRisk ? 'bg-danger-subtle text-danger' : 'bg-primary-subtle text-primary' ?> fw-bold">
+                            <?= e(avatarInitial($ps['firstname'] ?? '', $ps['prefix'] ?? '')) ?>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="d-flex flex-wrap align-items-center gap-1">
+                                <a href="<?= e(url('students/' . (int)$ps['id'])) ?>" class="fw-semibold text-dark text-decoration-none"><?= e($psName) ?></a>
+                                <?php if ($psHighRisk): ?><?= riskBadge($ps['risk_level']) ?><?php endif; ?>
+                                <?php if (!$psVisited): ?>
+                                    <span class="badge rounded-pill bg-secondary-subtle text-secondary">ยังไม่เยี่ยม</span>
+                                <?php else: ?>
+                                    <span class="badge rounded-pill bg-success-subtle text-success">เยี่ยมแล้ว <?= (int)$ps['visit_count'] ?> ครั้ง</span>
+                                <?php endif; ?>
+                                <?php if (!$psSurveyed): ?>
+                                    <span class="badge rounded-pill bg-warning-subtle text-warning">ยังไม่สำรวจ</span>
+                                <?php endif; ?>
+                            </div>
+                            <div class="small text-muted text-truncate">
+                                <?= e($ps['student_code']) ?> · <?= e(educationLevelName($ps['education_level'] ?? '')) ?>
+                                <?php if ($addrParts): ?> · <?= e(implode(' ', $addrParts)) ?><?php endif; ?>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="priority-actions">
+                        <?php if ($psTel): ?>
+                        <a href="<?= e($psTel) ?>" class="btn btn-sm btn-outline-secondary" title="โทรหาผู้เรียน">
+                            <i class="bi bi-telephone me-1"></i>โทร
+                        </a>
+                        <?php endif; ?>
+                        <?php if ($psNav): ?>
+                        <a href="<?= e($psNav) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-secondary" title="นำทาง Google Maps">
+                            <i class="bi bi-sign-turn-right-fill me-1"></i>นำทาง
+                        </a>
+                        <?php endif; ?>
+                        <?php if (!$psSurveyed && $psCanSurvey): ?>
+                        <a href="<?= e(url('surveys/' . (int)$ps['id'] . '?term_id=' . (int)currentTermId())) ?>" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-clipboard2-check me-1"></i>สำรวจ
+                        </a>
+                        <?php endif; ?>
+                        <?php if ($psCanVisit): ?>
+                        <a href="<?= e(url('visits/create/' . (int)$ps['id'])) ?>" class="btn btn-sm btn-primary">
+                            <i class="bi bi-house-heart-fill me-1"></i><?= $psVisited ? 'เยี่ยมเพิ่ม' : 'เยี่ยมบ้าน' ?>
+                        </a>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    </div>
+    <?php endif; ?>
 
     <!-- Stat Cards (Interactive Drill-down) -->
     <div class="dashboard-metrics mb-4">

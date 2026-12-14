@@ -15,6 +15,7 @@ $menuItems = [
     ['type' => 'divider'],
     ['page' => 'visits', 'icon' => 'bi-house-heart-fill', 'label' => 'บันทึกเยี่ยมบ้าน', 'url' => '/visits', 'roles' => ['super_admin','admin','teacher','executive']],
     ['page' => 'graduates', 'icon' => 'bi-award-fill', 'label' => 'ติดตามผู้สำเร็จการศึกษา', 'url' => '/graduates', 'roles' => ['super_admin','admin','teacher','executive']],
+    ['page' => 'followups', 'icon' => 'bi-check2-square', 'label' => 'ติดตามช่วยเหลือ', 'url' => '/followups', 'roles' => ['super_admin','admin','teacher','executive']],
     ['type' => 'divider'],
     ['page' => 'teacher-reports', 'icon' => 'bi-file-earmark-pdf', 'label' => 'รายงานเยี่ยมบ้านรายครู', 'url' => '/reports/teachers', 'roles' => ['super_admin','admin','teacher','executive']],
     ['page' => 'reports', 'icon' => 'bi-bar-chart-line-fill', 'label' => 'รายงาน', 'url' => '/reports', 'roles' => ['super_admin','admin','executive']],

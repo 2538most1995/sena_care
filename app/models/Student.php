@@ -111,8 +111,17 @@ class Student
         // Risk level
         $filterRisk = !empty($filters['risk_level']);
         if ($filterRisk) {
-            $where[] = 'sr.risk_level = ?';
-            $params[] = $filters['risk_level'];
+            if ($filters['risk_level'] === 'high_any') {
+                $where[] = "sr.risk_level IN ('high','critical')";
+            } else {
+                $where[] = 'sr.risk_level = ?';
+                $params[] = $filters['risk_level'];
+            }
+        }
+
+        // Missing GPS filter
+        if (($filters['gps_status'] ?? '') === 'missing') {
+            $where[] = "NOT EXISTS (SELECT 1 FROM student_addresses sa_gps WHERE sa_gps.student_id = s.id AND sa_gps.address_type = 'home' AND sa_gps.latitude IS NOT NULL AND sa_gps.longitude IS NOT NULL)";
         }
 
         $whereClause = implode(' AND ', $where);
@@ -147,7 +156,7 @@ class Student
             (SELECT COUNT(*) FROM student_surveys ss WHERE ss.enrollment_id = e.id AND ss.cancelled_at IS NULL) AS survey_count,
             (SELECT ss2.id FROM student_surveys ss2 WHERE ss2.enrollment_id = e.id AND ss2.cancelled_at IS NULL ORDER BY ss2.surveyed_at DESC, ss2.id DESC LIMIT 1) AS latest_survey_id,
             (SELECT MAX(ss3.surveyed_at) FROM student_surveys ss3 WHERE ss3.enrollment_id = e.id AND ss3.cancelled_at IS NULL) AS last_survey_at";
-        $details = $activityRoster ? '' : ', sa.subdistrict, sa.latitude, sa.longitude';
+        $details = $activityRoster ? '' : ', sa.house_no, sa.moo, sa.subdistrict, sa.latitude, sa.longitude';
         $studentColumns = $activityRoster ? 's.id, s.student_code, s.prefix, s.firstname, s.lastname' : 's.*';
         $addressJoin = $activityRoster ? '' : "LEFT JOIN student_addresses sa ON sa.id = (
             SELECT MAX(address.id) FROM student_addresses address WHERE address.student_id = s.id AND address.address_type = 'home'
@@ -180,6 +189,68 @@ class Student
             'page'        => $page,
             'per_page'    => $perPage,
             'total_pages' => $totalPages,
+        ];
+    }
+
+    /**
+     * Lightweight summary counts for 1-tap filter chips on roster pages
+     */
+    public function rosterSummary(int $termId, ?int $teacherId = null, ?int $centerId = null): array
+    {
+        $where = [
+            's.deleted_at IS NULL',
+            'e.academic_term_id = ?',
+            "NOT EXISTS(SELECT 1 FROM sdl_links current_source WHERE current_source.entity='student' AND current_source.local_id=s.id AND current_source.source_present=0)",
+        ];
+        $params = [$termId];
+
+        if ($teacherId) {
+            $where[] = '(e.teacher_id = ? OR EXISTS(SELECT 1 FROM sdl_enrollment_teachers st WHERE st.enrollment_id=e.id AND st.teacher_id=?))';
+            $params[] = $teacherId;
+            $params[] = $teacherId;
+        }
+        if ($centerId) {
+            $where[] = 'e.learning_center_id = ?';
+            $params[] = $centerId;
+        }
+
+        $sql = "SELECT
+                    COUNT(DISTINCT s.id) AS total,
+                    COUNT(DISTINCT CASE WHEN EXISTS (
+                        SELECT 1 FROM home_visits hv WHERE hv.student_id = s.id AND hv.enrollment_id = e.id AND hv.status = 'completed'
+                    ) THEN s.id END) AS visited,
+                    COUNT(DISTINCT CASE WHEN EXISTS (
+                        SELECT 1 FROM student_surveys ss WHERE ss.enrollment_id = e.id AND ss.cancelled_at IS NULL
+                    ) THEN s.id END) AS surveyed,
+                    COUNT(DISTINCT CASE WHEN sr.risk_level IN ('high','critical') THEN s.id END) AS high_risk,
+                    COUNT(DISTINCT CASE WHEN NOT EXISTS (
+                        SELECT 1 FROM student_addresses sa WHERE sa.student_id = s.id AND sa.address_type = 'home' AND sa.latitude IS NOT NULL AND sa.longitude IS NOT NULL
+                    ) THEN s.id END) AS missing_gps
+                FROM students s
+                JOIN enrollments e ON s.id = e.student_id
+                LEFT JOIN student_risks sr ON sr.id = (
+                    SELECT latest_risk.id FROM student_risks latest_risk
+                    WHERE latest_risk.student_id = s.id AND latest_risk.enrollment_id = e.id
+                    ORDER BY latest_risk.assessed_at DESC, latest_risk.id DESC LIMIT 1
+                )
+                WHERE " . implode(' AND ', $where);
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+        $row = $stmt->fetch() ?: [];
+        $total = (int)($row['total'] ?? 0);
+        $visited = (int)($row['visited'] ?? 0);
+        $surveyed = (int)($row['surveyed'] ?? 0);
+        return [
+            'total'        => $total,
+            'visited'      => $visited,
+            'not_visited'  => max(0, $total - $visited),
+            'surveyed'     => $surveyed,
+            'not_surveyed' => max(0, $total - $surveyed),
+            'high_risk'    => (int)($row['high_risk'] ?? 0),
+            'missing_gps'  => (int)($row['missing_gps'] ?? 0),
+            'visit_pct'    => $total > 0 ? (int)round(($visited / $total) * 100) : 0,
+            'survey_pct'   => $total > 0 ? (int)round(($surveyed / $total) * 100) : 0,
         ];
     }
 
