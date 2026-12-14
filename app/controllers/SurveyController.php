@@ -36,6 +36,7 @@ class SurveyController
         if ($_SERVER['REQUEST_METHOD']==='POST') {
             requireRole('super_admin','admin','teacher'); requireCsrf();
             if (!$canCreate) {
+                if (isAjaxRequest()) jsonResponse(false, 'ปิดรับการสำรวจสำหรับศกร.นี้ ตามช่วงเวลาที่อำเภอกำหนด', null, 403);
                 setFlash('danger','ปิดรับการสำรวจสำหรับศกร.นี้ ตามช่วงเวลาที่อำเภอกำหนด');
                 redirect(url('surveys/'.$studentId.'?term_id='.$termId));
             }
@@ -45,12 +46,24 @@ class SurveyController
                 if ($revision === false || !is_string($note)) throw new RuntimeException('ข้อมูลแบบสำรวจไม่ถูกต้อง กรุณาเปิดหน้าแบบสำรวจใหม่');
                 $model->save($enrollmentId,currentUserId(),$_POST['answers']??[],trim($note),$revision);
                 unset($_SESSION['survey_draft'][$enrollmentId]);
-                setFlash('success','บันทึกการสำรวจครั้งที่ '.($revision+1).' เรียบร้อย');
+                $msg = 'บันทึกการสำรวจครั้งที่ '.($revision+1).' เรียบร้อย';
+                if (isAjaxRequest()) {
+                    $latest = $model->find($enrollmentId);
+                    jsonResponse(true, $msg, [
+                        'student_id'   => $studentId,
+                        'survey_count' => $model->countActive($enrollmentId),
+                        'latest_id'    => (int)($latest['id'] ?? 0),
+                        'latest_at'    => !empty($latest['surveyed_at']) ? thaiDateTime($latest['surveyed_at']) : '',
+                    ]);
+                }
+                setFlash('success', $msg);
                 redirect(url('surveys/'.$studentId.'?term_id='.$termId));
             } catch (Throwable $e) {
                 error_log('Survey save: '.$e->getMessage());
                 $_SESSION['survey_draft'][$enrollmentId]=['answers'=>$_POST['answers']??[],'note'=>$_POST['note']??''];
-                setFlash('danger',$e instanceof PDOException?'บันทึกไม่สำเร็จ กรุณาโหลดหน้าปัจจุบันแล้วลองใหม่':$e->getMessage());
+                $errMsg = $e instanceof PDOException ? 'บันทึกไม่สำเร็จ กรุณาโหลดหน้าปัจจุบันแล้วลองใหม่' : $e->getMessage();
+                if (isAjaxRequest()) jsonResponse(false, $errMsg, null, 422);
+                setFlash('danger', $errMsg);
                 redirect(url('surveys/'.$studentId.'?term_id='.$termId));
             }
         }
@@ -63,6 +76,11 @@ class SurveyController
         $draft=$_SESSION['survey_draft'][$enrollmentId]??null;
         if ($draft && is_array($draft['answers'])) $answersMap=$draft['answers'];
         $readOnly=isExecutive() || !$canCreate;
+        if (isAjaxRequest() || !empty($_GET['embed'])) {
+            ob_start();
+            include APP_ROOT.'/app/views/surveys/_form_panel.php';
+            jsonResponse(true, '', ['html' => ob_get_clean(), 'student_id' => $studentId]);
+        }
         $pageTitle='สำรวจรายบุคคล: '.$student['firstname'].' '.$student['lastname']; $currentPage='surveys';
         include APP_ROOT.'/app/views/layouts/header.php';
         include APP_ROOT.'/app/views/surveys/form.php';

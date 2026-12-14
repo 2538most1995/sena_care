@@ -4,87 +4,49 @@ $baseUrl = rtrim((require APP_ROOT . '/app/config/config.php')['app_url'], '/');
 ?>
 <div class="container-fluid px-3 px-md-4 py-3 map-page">
 
-    <!-- Header -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
-        <div>
-            <h4 class="fw-bold mb-1"><i class="bi bi-geo-alt-fill text-danger me-2"></i>แผนที่บ้านผู้เรียน</h4>
-            <p class="text-muted small mb-0">แสดงตำแหน่งบ้านผู้เรียนทั้งหมดบนแผนที่ พร้อมตัวกรองและปุ่มนำทาง</p>
-        </div>
-        <div class="d-flex flex-wrap gap-2">
-            <button type="button" class="btn btn-outline-secondary" id="btnToggleMapHeight" title="ปรับขนาดแผนที่ (ย่อ/ขยาย)">
-                <i class="bi bi-arrows-angle-expand me-1" id="btnToggleMapIcon"></i> <span id="btnToggleMapText">ขยาย</span>
+    <!-- Single-Row Minimal Map Toolbar (Matches Mockup 04 — zero bulky filter card) -->
+    <div class="toolbar-row">
+        <div class="filter-chips" id="mapQuickChips" role="group" aria-label="ตัวกรองด่วนแผนที่">
+            <button type="button" class="filter-chip" id="btnNearbyUnvisited" data-map-chip="nearby">
+                <i class="bi bi-radar"></i><span>ยังไม่เยี่ยมใกล้ฉัน</span>
             </button>
-            <button type="button" class="btn btn-outline-primary" id="btnLocateMe">
-                <i class="bi bi-crosshair me-1"></i> ตำแหน่งของฉัน
-            </button>
-            <button type="button" class="btn btn-primary" id="btnNearbyUnvisited">
-                <i class="bi bi-radar me-1"></i> ยังไม่เยี่ยมใกล้ฉัน
+            <button type="button" class="filter-chip active" data-map-chip="all"><span>ทั้งหมด</span></button>
+            <button type="button" class="filter-chip" data-map-chip="not_visited"><span>ยังไม่เยี่ยม</span></button>
+            <button type="button" class="filter-chip" data-map-chip="high_risk">
+                <i class="bi bi-exclamation-triangle-fill text-danger"></i><span>เสี่ยงสูง</span>
             </button>
         </div>
-    </div>
 
-    <!-- Quick Map Chips -->
-    <div class="filter-chips mb-3" id="mapQuickChips" role="group" aria-label="ตัวกรองด่วนแผนที่">
-        <button type="button" class="filter-chip active" data-map-chip="all"><span>ทั้งหมด</span></button>
-        <button type="button" class="filter-chip" data-map-chip="not_visited"><span>ยังไม่เยี่ยม</span></button>
-        <button type="button" class="filter-chip" data-map-chip="visited"><span>เยี่ยมแล้ว</span></button>
-        <button type="button" class="filter-chip" data-map-chip="high_risk"><i class="bi bi-exclamation-triangle-fill text-danger"></i><span>เสี่ยงสูง</span></button>
-    </div>
-
-    <!-- Filters Bar -->
-    <div class="card border-0 shadow-sm rounded-4 mb-3">
-        <div class="card-body p-3">
-            <div class="row g-2 align-items-center">
-                <div class="col-6 col-md-3 col-lg-2">
-                    <select id="filterTerm" class="form-select form-select-sm" aria-label="ภาคเรียน">
-                        <?php foreach ($terms as $t): ?>
-                            <option value="<?= $t['id'] ?>" <?= $t['id'] == currentTermId() ? 'selected' : '' ?>><?= e($t['term_name']) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-
-                <div class="col-6 col-md-3 col-lg-2">
-                    <select id="filterLevel" class="form-select form-select-sm" aria-label="ระดับการศึกษา">
-                        <option value="">ทุกระดับการศึกษา</option>
-                        <option value="primary">ประถมศึกษา</option>
-                        <option value="lower_secondary">มัธยมศึกษาตอนต้น</option>
-                        <option value="upper_secondary">มัธยมศึกษาตอนปลาย</option>
-                    </select>
-                </div>
-
-                <div class="col-6 col-md-3 col-lg-2">
-                    <select id="filterCenter" class="form-select form-select-sm" aria-label="ศกร.ตำบล">
-                        <option value="">ทุก ศกร.ตำบล</option>
-                        <?php foreach ($centers as $c): ?>
-                            <option value="<?= $c['id'] ?>"><?= e($c['center_name']) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-
-                <div class="col-6 col-md-3 col-lg-2">
-                    <select id="filterVisitStatus" class="form-select form-select-sm" aria-label="สถานะการเยี่ยม">
-                        <option value="">สถานะการเยี่ยมทั้งหมด</option>
-                        <option value="visited">เยี่ยมแล้ว</option>
-                        <option value="not_visited">ยังไม่เยี่ยม</option>
-                    </select>
-                </div>
-
-                <div class="col-6 col-md-3 col-lg-2">
-                    <select id="filterRisk" class="form-select form-select-sm" aria-label="ระดับความเสี่ยง">
-                        <option value="">ทุกระดับความเสี่ยง</option>
-                        <option value="low">เสี่ยงต่ำ</option>
-                        <option value="medium">เสี่ยงปานกลาง</option>
-                        <option value="high">เสี่ยงสูง</option>
-                        <option value="critical">เสี่ยงสูงมาก</option>
-                    </select>
-                </div>
-
-                <div class="col-6 col-md-3 col-lg-2">
-                    <button type="button" class="btn btn-sm btn-primary w-100" id="btnApplyFilter">
-                        <i class="bi bi-funnel-fill me-1"></i> กรองแผนที่
-                    </button>
-                </div>
-            </div>
+        <div class="toolbar-controls">
+            <select id="filterLevel" class="form-select toolbar-select" aria-label="ระดับการศึกษา">
+                <option value="">ทุกระดับ</option>
+                <option value="primary">ประถมศึกษา</option>
+                <option value="lower_secondary">ม.ต้น</option>
+                <option value="upper_secondary">ม.ปลาย</option>
+            </select>
+            <?php if (!isTeacher() || count($centers) > 1): ?>
+            <select id="filterCenter" class="form-select toolbar-select" aria-label="ศกร.ตำบล">
+                <option value="">ทุก ศกร.</option>
+                <?php foreach ($centers as $c): ?>
+                    <option value="<?= $c['id'] ?>"><?= e($c['center_name']) ?></option>
+                <?php endforeach; ?>
+            </select>
+            <?php else: ?>
+            <input type="hidden" id="filterCenter" value="">
+            <?php endif; ?>
+            <select id="filterTerm" class="form-select toolbar-select" aria-label="ภาคเรียน">
+                <?php foreach ($terms as $t): ?>
+                    <option value="<?= $t['id'] ?>" <?= $t['id'] == currentTermId() ? 'selected' : '' ?>><?= e($t['term_name']) ?></option>
+                <?php endforeach; ?>
+            </select>
+            <input type="hidden" id="filterVisitStatus" value="">
+            <input type="hidden" id="filterRisk" value="">
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="btnLocateMe">
+                <i class="bi bi-crosshair me-1"></i>ตำแหน่งฉัน
+            </button>
+            <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" id="btnToggleMapHeight" title="ปรับขนาดแผนที่ (ย่อ/ขยาย)">
+                <i class="bi bi-arrows-angle-expand me-1" id="btnToggleMapIcon"></i><span id="btnToggleMapText">ขยาย</span>
+            </button>
         </div>
     </div>
 
@@ -206,18 +168,21 @@ document.addEventListener('DOMContentLoaded', function() {
             card.className = 'nearby-item';
 
             const head = document.createElement('div');
-            head.className = 'd-flex align-items-start gap-2';
+            head.className = 'd-flex align-items-center justify-content-between gap-2';
+
+            const left = document.createElement('div');
+            left.className = 'd-flex align-items-center gap-2 min-w-0';
 
             const num = document.createElement('span');
             num.className = 'nearby-rank';
             num.textContent = String(idx + 1);
 
             const body = document.createElement('div');
-            body.className = 'min-w-0 flex-grow-1';
+            body.className = 'min-w-0';
 
             const title = document.createElement('button');
             title.type = 'button';
-            title.className = 'btn btn-link p-0 text-start fw-semibold text-dark text-decoration-none nearby-title';
+            title.className = 'btn btn-link p-0 text-start fw-semibold text-dark text-decoration-none nearby-title text-truncate d-block w-100';
             title.textContent = (s.prefix || '') + (s.firstname || '') + ' ' + (s.lastname || '');
             title.addEventListener('click', () => {
                 map.setView([lat, lng], 16);
@@ -230,29 +195,33 @@ document.addEventListener('DOMContentLoaded', function() {
 
             body.appendChild(title);
             body.appendChild(meta);
-            head.appendChild(num);
-            head.appendChild(body);
+            left.appendChild(num);
+            left.appendChild(body);
 
             const actions = document.createElement('div');
-            actions.className = 'd-flex gap-1 mt-2';
+            actions.className = 'd-flex align-items-center gap-1 flex-shrink-0';
 
             if (s.navigation_url) {
                 const navBtn = document.createElement('a');
                 navBtn.href = s.navigation_url;
                 navBtn.target = '_blank';
                 navBtn.rel = 'noopener noreferrer';
-                navBtn.className = 'btn btn-sm btn-outline-secondary flex-grow-1';
-                navBtn.innerHTML = '<i class="bi bi-sign-turn-right-fill me-1"></i>นำทาง';
+                navBtn.className = 'btn btn-sm btn-outline-secondary btn-icon';
+                navBtn.title = 'นำทาง Google Maps';
+                navBtn.setAttribute('aria-label', 'นำทาง');
+                navBtn.innerHTML = '<i class="bi bi-sign-turn-right-fill"></i>';
                 actions.appendChild(navBtn);
             }
             const visitBtn = document.createElement('a');
             visitBtn.href = '<?= $baseUrl ?>/visits/create/' + Number(s.id);
-            visitBtn.className = 'btn btn-sm btn-primary flex-grow-1';
-            visitBtn.innerHTML = '<i class="bi bi-house-heart-fill me-1"></i>เยี่ยมบ้าน';
+            visitBtn.className = 'btn btn-sm btn-primary px-2';
+            visitBtn.title = 'บันทึกเยี่ยมบ้าน';
+            visitBtn.textContent = 'เยี่ยม';
             actions.appendChild(visitBtn);
 
+            head.appendChild(left);
+            head.appendChild(actions);
             card.appendChild(head);
-            card.appendChild(actions);
             listEl.appendChild(card);
         });
     }
@@ -390,9 +359,12 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    // Apply Filter Button & Quick Chips
-    document.getElementById('btnApplyFilter').addEventListener('click', loadMarkers);
+    // Auto-reload map on dropdown changes & Quick Chips
+    ['filterTerm', 'filterLevel', 'filterCenter'].forEach(id => {
+        document.getElementById(id)?.addEventListener('change', loadMarkers);
+    });
     document.querySelectorAll('[data-map-chip]').forEach(chip => {
+        if (chip.dataset.mapChip === 'nearby') return; // handled by btnNearbyUnvisited
         chip.addEventListener('click', () => {
             document.querySelectorAll('[data-map-chip]').forEach(c => c.classList.remove('active'));
             chip.classList.add('active');
@@ -401,7 +373,6 @@ document.addEventListener('DOMContentLoaded', function() {
             const riskSel = document.getElementById('filterRisk');
             if (mode === 'all') { visitSel.value = ''; riskSel.value = ''; }
             else if (mode === 'not_visited') { visitSel.value = 'not_visited'; riskSel.value = ''; }
-            else if (mode === 'visited') { visitSel.value = 'visited'; riskSel.value = ''; }
             else if (mode === 'high_risk') { visitSel.value = ''; riskSel.value = 'high'; }
             loadMarkers();
         });
@@ -439,9 +410,12 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Nearby Unvisited Quick Focus
     document.getElementById('btnNearbyUnvisited')?.addEventListener('click', async function() {
+        document.querySelectorAll('[data-map-chip]').forEach(c => c.classList.remove('active'));
+        this.classList.add('active');
         try {
             const pos = await showUserLocation();
             document.getElementById('filterVisitStatus').value = 'not_visited';
+            document.getElementById('filterRisk').value = '';
             await loadMarkers();
             let nearest = null;
             let bestDist = Infinity;

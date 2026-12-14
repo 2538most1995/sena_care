@@ -22,6 +22,9 @@ document.addEventListener('DOMContentLoaded', function () {
     initClickableRows();
     initQuickTagChips();
     initGraduateChips();
+    initAutoSubmitSelects();
+    initPriorityFilter();
+    initSurveySplitPanel();
     document.getElementById('termFilter')?.addEventListener('change', async function () {
         const body = new URLSearchParams({term_id:this.value});
         try {
@@ -138,15 +141,45 @@ function initVisitForm() {
         else map.setView(point, 15);
     }
 
+    const checkinCard = form.querySelector('#checkinCardBox');
+    const coordHint = form.querySelector('#checkinCoordHint');
+    const step1Meta = document.getElementById('step1Meta');
+
+    function updateStep1Meta() {
+        if (!step1Meta) return;
+        const point = selectedPoint();
+        const photoCount = [...form.querySelectorAll('.photo-input')].filter(inp => inp.files && inp.files.length > 0).length;
+        const parts = [];
+        if (point) {
+            const meters = home ? calculateDistance(...home, ...point) : null;
+            parts.push(meters === null ? 'เช็คอินแล้ว' : `เช็คอินห่างบ้าน ${meters.toLocaleString('th-TH')} ม.`);
+        }
+        if (photoCount > 0) parts.push(`แนบแล้ว ${photoCount} รูป`);
+        if (parts.length) step1Meta.textContent = parts.join(' · ');
+    }
+
     function showPoint(point) {
         if (!point) return;
         const meters = home ? calculateDistance(...home, ...point) : null;
         distance.value = meters ?? '';
-        status.classList.remove('alert-light', 'alert-success', 'alert-warning', 'text-muted');
-        status.classList.add(meters !== null && meters > 200 ? 'alert-warning' : 'alert-success');
-        status.textContent = meters === null
-            ? 'บันทึกพิกัดเช็คอินแล้ว ยังไม่มีพิกัดบ้านสำหรับคำนวณระยะห่าง'
-            : `บันทึกพิกัดเช็คอินแล้ว ห่างจากพิกัดบ้าน ${meters.toLocaleString('th-TH')} เมตร`;
+        const isFar = meters !== null && meters > 200;
+        if (checkinCard) {
+            checkinCard.classList.toggle('is-checked', !isFar);
+            checkinCard.classList.toggle('is-far', isFar);
+            status.textContent = meters === null
+                ? 'เช็คอินพิกัดสำเร็จ (ยังไม่มีพิกัดบ้านสำหรับคำนวณระยะ)'
+                : `เช็คอินสำเร็จ · ห่างจากบ้าน ${meters.toLocaleString('th-TH')} เมตร`;
+            if (coordHint) {
+                coordHint.textContent = `พิกัด ${point[0].toFixed(5)}, ${point[1].toFixed(5)}`;
+            }
+        } else {
+            status.classList.remove('alert-light', 'alert-success', 'alert-warning', 'text-muted');
+            status.classList.add(isFar ? 'alert-warning' : 'alert-success');
+            status.textContent = meters === null
+                ? 'บันทึกพิกัดเช็คอินแล้ว ยังไม่มีพิกัดบ้านสำหรับคำนวณระยะห่าง'
+                : `บันทึกพิกัดเช็คอินแล้ว ห่างจากพิกัดบ้าน ${meters.toLocaleString('th-TH')} เมตร`;
+        }
+        updateStep1Meta();
     }
     showPoint(selectedPoint());
     if (typeof L !== 'undefined' && (home || selectedPoint())) {
@@ -192,8 +225,15 @@ function initVisitForm() {
             else preview.removeAttribute('src');
             preview.classList.toggle('d-none', !objectUrl);
             dropzone?.classList.toggle('has-image', Boolean(objectUrl));
+            updateStep1Meta();
         });
     }
+
+    document.querySelectorAll('.visit-step-item').forEach(item => {
+        item.addEventListener('click', () => {
+            document.querySelectorAll('.visit-step-item').forEach(s => s.classList.toggle('is-active', s === item));
+        });
+    });
 
     const submit = form.querySelector('button[type="submit"]');
     const submitLabel = submit.innerHTML;
@@ -217,7 +257,9 @@ function initVisitRoundSelection() {
     function sync(select) {
         const id = select.value;
         if (!/^\d+$/.test(id)) return;
-        const row = select.closest('tr');
+        const row = select.closest('.roster-card, tr');
+        if (!row) return;
+        const isCard = row.classList.contains('roster-card');
         const base = select.dataset.visitBase + '/' + id;
         row.querySelectorAll('[data-visit-action]').forEach(action => {
             const type = action.dataset.visitAction;
@@ -230,15 +272,19 @@ function initVisitRoundSelection() {
             choice.classList.toggle('active', selected);
             choice.setAttribute('aria-current', String(selected));
             if (selected) {
-                row.querySelector('[data-visit-round-label]').textContent = choice.dataset.visitLabel;
-                row.querySelector('[data-visit-status-label]').textContent = 'เยี่ยมครั้งที่ ' + choice.dataset.visitRoundNumber;
+                const roundLabel = row.querySelector('[data-visit-round-label]');
+                const statusLabel = row.querySelector('[data-visit-status-label]');
+                if (roundLabel) roundLabel.textContent = isCard ? ('· ' + choice.dataset.visitLabel) : choice.dataset.visitLabel;
+                if (statusLabel) statusLabel.textContent = (isCard ? 'ครั้งที่ ' : 'เยี่ยมครั้งที่ ') + choice.dataset.visitRoundNumber;
             }
         });
     }
     const selects = document.querySelectorAll('[data-visit-round]');
     function restore(select) {
+        const row = select.closest('.roster-card, tr');
+        if (!row) return;
         const saved = window.history.state?.visitRounds?.[select.dataset.visitEnrollment];
-        const choices = select.closest('tr').querySelectorAll('[data-visit-choice]');
+        const choices = row.querySelectorAll('[data-visit-choice]');
         if (saved && [...choices].some(choice => choice.dataset.visitId === saved)) select.value = saved;
         sync(select);
     }
@@ -751,10 +797,23 @@ function initGraduateSearch() {
         }
         results.innerHTML = result.data.html;
         labelRecordTables(results);
+        const kpiGrid = results.querySelector('[data-summary-total]');
+        if (kpiGrid) {
+            const counts = {
+                '': kpiGrid.dataset.summaryTotal,
+                tracked: kpiGrid.dataset.summaryTracked,
+                untracked: kpiGrid.dataset.summaryUntracked,
+            };
+            document.querySelectorAll('[data-grad-chip-count]').forEach(el => {
+                const val = counts[el.dataset.gradChipCount];
+                if (val !== undefined) el.textContent = Number(val).toLocaleString('th-TH');
+            });
+        }
         term.value = result.data.term;
         if (syncTerm) syncTerm.value = term.value;
         status.classList.add('d-none');
         history.replaceState(history.state, '', destination);
+        document.dispatchEvent(new CustomEvent('graduates:rendered'));
     }
 
     function schedule(event) {
@@ -812,48 +871,62 @@ function initGraduatePanel() {
     const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
     const footer = modalEl.querySelector('.modal-footer');
 
+    function getSplitPanel() {
+        const el = document.getElementById('graduateSplitPanel');
+        return (el && window.matchMedia('(min-width: 1024px)').matches) ? el : null;
+    }
+
+    function selectGraduateCard(id) {
+        document.querySelectorAll('.roster-card[data-graduate-id]').forEach(card => {
+            card.classList.toggle('is-selected', String(card.dataset.graduateId) === String(id));
+        });
+    }
+
     function clearFooter() {
         footer.replaceChildren();
         footer.classList.add('d-none');
     }
 
-    function render(data) {
+    function render(data, target = panel, mode = 'modal') {
         clearPreview();
-        clearFooter();
-        panel.innerHTML = data.html;
-        const form = panel.querySelector('.tracking-form');
-        modalEl.classList.toggle('graduate-panel-form', Boolean(form));
-        if (form) {
-            // Move the existing controls into the fixed footer; native form
-            // association preserves validation, uploads and keyboard submission.
-            form.id = 'graduateTrackingForm';
-            const actions = form.querySelector('.tracking-form-actions');
-            const column = actions.parentElement;
-            const submit = actions.querySelector('button[type="submit"]');
-            submit.setAttribute('form', form.id);
-            actions.classList.remove('pt-3', 'border-top');
-            actions.classList.add('w-100');
-            actions.appendChild(submit);
-            footer.appendChild(actions);
-            column.remove();
-            footer.classList.remove('d-none');
+        if (mode === 'modal') clearFooter();
+        target.innerHTML = data.html;
+        const form = target.querySelector('.tracking-form');
+        if (mode === 'modal') {
+            modalEl.classList.toggle('graduate-panel-form', Boolean(form));
+            if (form) {
+                // Move the existing controls into the fixed footer; native form
+                // association preserves validation, uploads and keyboard submission.
+                form.id = 'graduateTrackingForm';
+                const actions = form.querySelector('.tracking-form-actions');
+                const column = actions.parentElement;
+                const submit = actions.querySelector('button[type="submit"]');
+                submit.setAttribute('form', form.id);
+                actions.classList.remove('pt-3', 'border-top');
+                actions.classList.add('w-100');
+                actions.appendChild(submit);
+                footer.appendChild(actions);
+                column.remove();
+                footer.classList.remove('d-none');
+            }
+            modal.handleUpdate();
+            target.focus({ preventScroll: true });
         }
-        panel.scrollTop = 0;
-        panel.removeAttribute('aria-busy');
-        modal.handleUpdate();
-        panel.focus({ preventScroll: true });
+        target.scrollTop = 0;
+        target.removeAttribute('aria-busy');
+        if (data.graduate_id) selectGraduateCard(data.graduate_id);
     }
 
-    async function load(url) {
+    async function load(url, target = panel, mode = 'modal') {
         const version = ++requestVersion;
-        clearFooter();
-        panel.setAttribute('aria-busy', 'true');
-        panel.innerHTML = '<div class="text-center py-5" role="status"><span class="spinner-border text-primary mb-3" aria-hidden="true"></span><p class="text-muted mb-0">กำลังโหลดผลการติดตาม…</p></div>';
+        if (mode === 'modal') clearFooter();
+        target.setAttribute('aria-busy', 'true');
+        target.innerHTML = '<div class="text-center py-5" role="status"><span class="spinner-border text-primary mb-3" aria-hidden="true"></span><p class="text-muted mb-0">กำลังโหลดผลการติดตาม…</p></div>';
         const result = await apiFetch(url, { signal: AbortSignal.timeout(20000) });
         if (version !== requestVersion) return;
-        panel.removeAttribute('aria-busy');
+        target.removeAttribute('aria-busy');
         if (result.success && result.data?.html) {
-            render(result.data);
+            render(result.data, target, mode);
         } else {
             const error = document.createElement('div');
             error.className = 'alert alert-danger';
@@ -863,8 +936,8 @@ function initGraduatePanel() {
             retry.type = 'button';
             retry.className = 'btn btn-outline-primary';
             retry.textContent = 'ลองอีกครั้ง';
-            retry.addEventListener('click', () => load(url));
-            panel.replaceChildren(error, retry);
+            retry.addEventListener('click', () => load(url, target, mode));
+            target.replaceChildren(error, retry);
         }
     }
 
@@ -873,12 +946,20 @@ function initGraduatePanel() {
         if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
         event.preventDefault();
         if (saving) return;
-        if (!modalEl.contains(link)) {
+        const inModal = modalEl.contains(link);
+        const splitPanel = inModal ? null : getSplitPanel();
+        if (splitPanel) {
+            const row = link.closest('[data-graduate-id]');
+            if (row) selectGraduateCard(row.dataset.graduateId);
+            load(link.dataset.panelUrl, splitPanel, 'split');
+            return;
+        }
+        if (!inModal) {
             trigger = link;
             bootstrap.Tooltip.getInstance(link)?.hide();
         }
         modal.show();
-        load(link.dataset.panelUrl);
+        load(link.dataset.panelUrl, panel, 'modal');
     });
 
     modalEl.addEventListener('hide.bs.modal', function (event) {
@@ -897,17 +978,23 @@ function initGraduatePanel() {
         trigger?.focus();
     });
 
-    panel.addEventListener('submit', async function (event) {
-        const form = event.target.closest('.tracking-form, [data-graduate-cancel]');
+    document.addEventListener('submit', async function (event) {
+        const form = event.target.closest(
+            '#graduatePanelBody .tracking-form, #graduatePanelBody [data-graduate-cancel], ' +
+            '#graduateSplitPanel .tracking-form, #graduateSplitPanel [data-graduate-cancel]'
+        );
         if (!form || event.defaultPrevented) return;
         event.preventDefault();
         if (saving || !form.reportValidity()) return;
+        const inSplit = Boolean(form.closest('#graduateSplitPanel'));
+        const container = inSplit ? document.getElementById('graduateSplitPanel') : panel;
+        const mode = inSplit ? 'split' : 'modal';
         const cancelling = form.matches('[data-graduate-cancel]');
-        const error = cancelling ? panel.querySelector('[data-tracking-cancel-error]') : form.querySelector('[data-tracking-error]');
-        const button = event.submitter || (cancelling ? form : footer).querySelector('button[type="submit"]');
+        const error = cancelling ? container.querySelector('[data-tracking-cancel-error]') : form.querySelector('[data-tracking-error]');
+        const button = event.submitter || (cancelling || inSplit ? form : footer).querySelector('button[type="submit"]');
         const label = button.innerHTML;
         const body = new FormData(form);
-        error.classList.add('d-none');
+        error?.classList.add('d-none');
         saving = true;
         button.disabled = true;
         button.textContent = cancelling ? 'กำลังยกเลิก…' : 'กำลังบันทึก…';
@@ -915,37 +1002,56 @@ function initGraduatePanel() {
         try {
             const result = await apiFetch(form.action, { method: 'POST', body });
             if (!result.success || !result.data?.html) {
-                error.textContent = result.message || (cancelling ? 'ยกเลิกไม่สำเร็จ กรุณาลองอีกครั้ง' : 'บันทึกไม่สำเร็จ กรุณาลองอีกครั้ง');
-                error.classList.remove('d-none');
-                error.focus();
+                if (error) {
+                    error.textContent = result.message || (cancelling ? 'ยกเลิกไม่สำเร็จ กรุณาลองอีกครั้ง' : 'บันทึกไม่สำเร็จ กรุณาลองอีกครั้ง');
+                    error.classList.remove('d-none');
+                    error.focus();
+                } else {
+                    showToast('danger', result.message || 'ดำเนินการไม่สำเร็จ');
+                }
                 return;
             }
-            render(result.data);
-            refreshRosterOnClose = true;
+            render(result.data, container, mode);
+            if (!inSplit) refreshRosterOnClose = true;
             const row = document.querySelector(`[data-graduate-id="${Number(result.data.graduate_id)}"]`);
             if (row) {
                 const tracked = Number(result.data.tracking_count) > 0;
+                const isCard = row.classList.contains('roster-card');
+                if (isCard) row.classList.toggle('is-muted', tracked);
                 const cell = row.querySelector('[data-tracking-status] .record-value') || row.querySelector('[data-tracking-status]');
-                const badge = document.createElement('span');
-                badge.className = tracked ? 'badge bg-success' : 'badge bg-secondary';
-                badge.textContent = tracked ? `ติดตามแล้ว ${result.data.tracking_count} ครั้ง` : 'ยังไม่ติดตาม';
-                cell.replaceChildren(badge);
-                if (tracked && result.data.latest_tracked_at) {
-                    const date = document.createElement('small');
-                    date.className = 'text-muted';
-                    date.textContent = `ล่าสุด ${result.data.latest_tracked_at}`;
-                    cell.append(document.createElement('br'), date);
+                if (cell) {
+                    const badge = document.createElement('span');
+                    badge.className = isCard
+                        ? (tracked ? 'soft-badge soft-badge-sage' : 'soft-badge soft-badge-sand')
+                        : (tracked ? 'badge bg-success' : 'badge bg-secondary');
+                    badge.textContent = tracked ? `ติดตามแล้ว ${result.data.tracking_count} ครั้ง` : 'ยังไม่ติดตาม';
+                    cell.replaceChildren(badge);
+                    if (!isCard && tracked && result.data.latest_tracked_at) {
+                        const date = document.createElement('small');
+                        date.className = 'text-muted';
+                        date.textContent = `ล่าสุด ${result.data.latest_tracked_at}`;
+                        cell.append(document.createElement('br'), date);
+                    }
                 }
-                const link = row.querySelector('[data-panel-url]');
-                link.classList.toggle('btn-primary', !tracked);
-                link.classList.toggle('btn-outline-primary', tracked);
+                const actionBtn = row.querySelector('.roster-card-actions [data-panel-url]') || row.querySelector('[data-panel-url]');
+                if (actionBtn) {
+                    actionBtn.classList.toggle('btn-primary', !tracked);
+                    actionBtn.classList.toggle('btn-outline-primary', tracked);
+                    if (isCard) {
+                        actionBtn.innerHTML = tracked
+                            ? '<i class="bi bi-eye me-1"></i>ดูหลักฐาน'
+                            : 'บันทึกผล <i class="bi bi-arrow-right ms-1"></i>';
+                    }
+                }
             }
-            // Show the server's message as text inside the panel.
-            const notice = document.createElement('div');
-            notice.className = 'alert alert-success';
-            notice.setAttribute('role', 'status');
-            notice.textContent = result.message;
-            panel.prepend(notice);
+            if (result.message) {
+                const notice = document.createElement('div');
+                notice.className = 'alert alert-success border-0 rounded-3 py-2 small';
+                notice.setAttribute('role', 'status');
+                notice.textContent = result.message;
+                container.prepend(notice);
+                showToast('success', result.message);
+            }
         } finally {
             saving = false;
             button.disabled = false;
@@ -953,6 +1059,20 @@ function initGraduatePanel() {
             form.removeAttribute('aria-busy');
         }
     });
+
+    function autoLoadFirstSplit() {
+        const splitPanel = getSplitPanel();
+        if (!splitPanel) return;
+        const firstCard = document.querySelector('#graduateResults .roster-card[data-graduate-id]');
+        const firstLink = firstCard?.querySelector('[data-panel-url]');
+        if (firstLink) {
+            selectGraduateCard(firstCard.dataset.graduateId);
+            load(firstLink.dataset.panelUrl, splitPanel, 'split');
+        }
+    }
+
+    autoLoadFirstSplit();
+    document.addEventListener('graduates:rendered', autoLoadFirstSplit);
 }
 
 /**
@@ -1276,6 +1396,164 @@ function initGraduateChips() {
         });
     });
     select.addEventListener('change', sync);
+}
+
+/**
+ * Auto-submit compact toolbar dropdowns marked with [data-auto-submit]
+ */
+function initAutoSubmitSelects() {
+    document.addEventListener('change', function (e) {
+        const sel = e.target.closest('select[data-auto-submit]');
+        if (!sel || !sel.form) return;
+        if (sel.required && !sel.value) return;
+        sel.form.submit();
+    });
+}
+
+/**
+ * Client-side 1-tap priority queue filter chips on /dashboard
+ */
+function initPriorityFilter() {
+    const container = document.getElementById('priorityFilterChips');
+    const list = document.getElementById('priorityQueueList');
+    if (!container || !list) return;
+    const chips = container.querySelectorAll('[data-priority-filter]');
+    const items = list.querySelectorAll('[data-priority-item]');
+    let emptyMsg = null;
+
+    chips.forEach(chip => {
+        chip.addEventListener('click', () => {
+            const filter = chip.dataset.priorityFilter || 'all';
+            chips.forEach(c => c.classList.toggle('active', c === chip));
+            let visible = 0;
+            items.forEach(item => {
+                const show = filter === 'all'
+                    || (filter === 'unvisited' && item.dataset.unvisited === '1')
+                    || (filter === 'high' && item.dataset.high === '1');
+                item.classList.toggle('d-none', !show);
+                if (show) visible++;
+            });
+            if (emptyMsg) {
+                emptyMsg.remove();
+                emptyMsg = null;
+            }
+            if (!visible) {
+                emptyMsg = document.createElement('div');
+                emptyMsg.className = 'text-center text-muted small py-4';
+                emptyMsg.textContent = 'ไม่พบผู้เรียนในหมวดที่เลือกจากคิวเร่งด่วน';
+                list.appendChild(emptyMsg);
+            }
+        });
+    });
+}
+
+/**
+ * Desktop split-view quick survey panel on /surveys (>= 1024px)
+ */
+function initSurveySplitPanel() {
+    const panel = document.getElementById('surveySplitPanel');
+    const list = document.getElementById('surveyRosterList');
+    if (!panel || !list) return;
+
+    let requestVersion = 0;
+    let saving = false;
+
+    function isDesktopSplit() {
+        return window.matchMedia('(min-width: 1024px)').matches;
+    }
+
+    function selectRow(studentId) {
+        list.querySelectorAll('[data-survey-row]').forEach(row => {
+            row.classList.toggle('is-selected', String(row.dataset.surveyRow) === String(studentId));
+        });
+    }
+
+    async function loadSurvey(url, studentId) {
+        const version = ++requestVersion;
+        selectRow(studentId);
+        panel.setAttribute('aria-busy', 'true');
+        panel.innerHTML = '<div class="text-center py-5" role="status"><span class="spinner-border text-primary mb-2" aria-hidden="true"></span><p class="small text-muted mb-0">กำลังโหลดแบบสำรวจ…</p></div>';
+        const res = await apiFetch(url, { signal: AbortSignal.timeout(15000) });
+        if (version !== requestVersion) return;
+        panel.removeAttribute('aria-busy');
+        if (res.success && typeof res.data?.html === 'string') {
+            panel.innerHTML = res.data.html;
+            panel.scrollTop = 0;
+        } else {
+            const alert = document.createElement('div');
+            alert.className = 'alert alert-danger small mb-0';
+            alert.textContent = res.message || 'โหลดแบบสำรวจไม่สำเร็จ กรุณาลองอีกครั้ง';
+            panel.replaceChildren(alert);
+        }
+    }
+
+    list.addEventListener('click', function (e) {
+        const link = e.target.closest('[data-survey-panel-url]');
+        if (!link || !isDesktopSplit()) return;
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        e.preventDefault();
+        if (saving) return;
+        loadSurvey(link.dataset.surveyPanelUrl, link.dataset.surveyStudent);
+    });
+
+    panel.addEventListener('submit', async function (e) {
+        const form = e.target.closest('[data-survey-ajax-form]');
+        if (!form) return;
+        e.preventDefault();
+        if (saving || !form.reportValidity()) return;
+        const btn = form.querySelector('button[type="submit"]');
+        const prevHtml = btn ? btn.innerHTML : '';
+        saving = true;
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'กำลังบันทึก…';
+        }
+        try {
+            const res = await apiFetch(form.action, { method: 'POST', body: new FormData(form) });
+            if (!res.success) {
+                showToast('danger', res.message || 'บันทึกแบบสำรวจไม่สำเร็จ');
+                return;
+            }
+            showToast('success', res.message || 'บันทึกแบบสำรวจเรียบร้อย');
+            const sid = res.data?.student_id || form.dataset.studentId;
+            const count = Number(res.data?.survey_count || 1);
+            const row = list.querySelector(`[data-survey-row="${sid}"]`);
+            if (row) {
+                row.classList.add('is-muted');
+                const badgeWrap = row.querySelector('[data-survey-badge]');
+                if (badgeWrap) {
+                    badgeWrap.innerHTML = `<span class="soft-badge soft-badge-sage"><i class="bi bi-check-circle-fill"></i>สำรวจแล้ว ${count} ครั้ง</span>`;
+                }
+                const trigger = row.querySelector('[data-survey-panel-url]');
+                if (trigger) {
+                    trigger.classList.remove('btn-primary');
+                    trigger.classList.add('btn-outline-primary');
+                    trigger.textContent = 'สำรวจเพิ่ม';
+                }
+            }
+            const nextUnsurveyed = [...list.querySelectorAll('[data-survey-row]')].find(r =>
+                !r.classList.contains('is-muted') && r.querySelector('[data-survey-panel-url]')
+            );
+            const targetLink = nextUnsurveyed?.querySelector('[data-survey-panel-url]')
+                || row?.querySelector('[data-survey-panel-url]');
+            if (targetLink) {
+                loadSurvey(targetLink.dataset.surveyPanelUrl, targetLink.dataset.surveyStudent);
+            }
+        } finally {
+            saving = false;
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = prevHtml;
+            }
+        }
+    });
+
+    if (isDesktopSplit()) {
+        const first = list.querySelector('[data-survey-panel-url]');
+        if (first) {
+            loadSurvey(first.dataset.surveyPanelUrl, first.dataset.surveyStudent);
+        }
+    }
 }
 
 /**

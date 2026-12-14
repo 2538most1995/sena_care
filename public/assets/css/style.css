@@ -48,24 +48,24 @@
     --text-faint: #52657a;
 
     /* Layout */
-    --sidebar-width: 264px;
-    --navbar-height: 64px;
-    --bottom-nav-height: 62px;
+    --sidebar-width: 244px;
+    --navbar-height: 58px;
+    --bottom-nav-height: 60px;
     --radius-lg: 16px;
     --radius: 12px;
     --radius-sm: 9px;
 
     /* Elevation (tinted to the cool slate background, never pure black) */
-    --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 16px rgba(15, 23, 42, 0.04);
-    --shadow-card-hover: 0 2px 4px rgba(15, 23, 42, 0.04), 0 12px 28px rgba(15, 23, 42, 0.08);
-    --shadow-header: 0 1px 0 rgba(15, 23, 42, 0.05);
+    --shadow-card: 0 1px 2px rgba(3, 29, 68, 0.03), 0 3px 12px rgba(3, 29, 68, 0.035);
+    --shadow-card-hover: 0 2px 4px rgba(3, 29, 68, 0.04), 0 10px 24px rgba(3, 29, 68, 0.08);
+    --shadow-header: 0 1px 0 rgba(3, 29, 68, 0.05);
 
     /* Motion */
     --transition-speed: 0.22s;
     --ease: cubic-bezier(0.4, 0, 0.2, 1);
     --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
-    --font-family: 'Sarabun', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-family: 'Anuphan', 'Sarabun', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 
     /* ── Bootstrap 5.3 re-theme (one cohesive palette) ── */
     --bs-primary: #04395e;
@@ -307,12 +307,12 @@ a:hover {
 }
 
 .sidebar-term {
-    margin: 0.85rem 1rem 0;
-    padding: 0.5rem 0.85rem;
+    margin: 0.6rem 0.85rem 0;
+    padding: 0.42rem 0.75rem;
     background: var(--primary-soft);
     border: 1px solid var(--primary-subtle);
     border-radius: 10px;
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     font-weight: 600;
     color: var(--primary-ink);
     display: flex;
@@ -329,7 +329,7 @@ a:hover {
 .sidebar-nav {
     flex: 1;
     overflow-y: auto;
-    padding: 0.65rem 0.65rem;
+    padding: 0.45rem 0.6rem;
 }
 
 .nav-list {
@@ -347,13 +347,13 @@ a:hover {
     position: relative;
     display: flex;
     align-items: center;
-    gap: 0.78rem;
-    padding: 0.5rem 0.85rem;
+    gap: 0.72rem;
+    padding: 0.43rem 0.8rem;
     color: var(--text-body);
     text-decoration: none;
-    border-radius: 10px;
+    border-radius: 9px;
     font-weight: 500;
-    font-size: 0.9rem;
+    font-size: 0.86rem;
     transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
 }
 
@@ -399,23 +399,23 @@ a:hover {
 
 .nav-heading {
     list-style: none !important;
-    font-size: 0.7rem;
+    font-size: 0.68rem;
     text-transform: uppercase;
     font-weight: 700;
     letter-spacing: 0.06em;
     color: var(--text-faint);
-    padding: 0.65rem 0.85rem 0.25rem;
+    padding: 0.48rem 0.8rem 0.2rem;
 }
 
 .nav-divider {
     list-style: none !important;
     height: 1px;
     background-color: var(--border);
-    margin: 0.35rem 0.75rem;
+    margin: 0.28rem 0.65rem;
 }
 
 .sidebar-footer {
-    padding: 0.85rem 1rem;
+    padding: 0.65rem 0.9rem;
     border-top: 1px solid var(--border);
     background: var(--surface-muted);
 }
@@ -3469,8 +3469,437 @@ a.stat-card-link:focus-visible {
     .visit-type-pill span,
     .risk-card-option,
     .quick-tag-chip,
-    .nearby-item {
+    .nearby-item,
+    .roster-card {
         transition: none !important;
         transform: none !important;
     }
+}
+
+/* ============================================================
+   20. Mockup-Faithful Minimal Components — Single-Row Toolbars,
+       Floating Roster Cards, Soft Pastel Badges & Split Survey
+   ============================================================ */
+
+/* Unified compact page header with inline search */
+.page-head-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    margin-bottom: 0.85rem;
+}
+
+.page-head-row h4 {
+    font-size: 1.25rem;
+    letter-spacing: -0.01em;
+}
+
+.inline-search-box {
+    position: relative;
+    width: 100%;
+    max-width: 310px;
+}
+
+.inline-search-box i {
+    position: absolute;
+    left: 0.85rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    pointer-events: none;
+}
+
+.inline-search-box .form-control {
+    padding-left: 2.3rem;
+    border-radius: 11px;
+    height: 40px;
+    font-size: 0.88rem;
+}
+
+@media (max-width: 767.98px) {
+    .inline-search-box {
+        max-width: 100%;
+    }
+}
+
+/* Single-Row Compact Filter Toolbar (Chips left + Pill Selects right) */
+.toolbar-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem 0.75rem;
+    margin-bottom: 0.95rem;
+}
+
+.toolbar-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.toolbar-select {
+    width: auto !important;
+    max-width: 210px;
+    height: 36px;
+    padding: 0.28rem 1.95rem 0.28rem 0.75rem !important;
+    border-radius: 999px !important;
+    font-size: 0.82rem !important;
+    font-weight: 600;
+    color: var(--text-body);
+    background-color: var(--surface) !important;
+    border: 1px solid var(--border-strong) !important;
+    cursor: pointer;
+}
+
+.toolbar-select:focus {
+    border-color: var(--primary-color) !important;
+}
+
+/* Soft Pastel Status Badges (matching Mockups 01-08) */
+.soft-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    padding: 0.22rem 0.62rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.45;
+    white-space: nowrap;
+}
+
+.soft-badge-navy { background: var(--primary-subtle); color: var(--primary-ink); }
+.soft-badge-sage { background: var(--success-subtle); color: var(--bs-success-text-emphasis); }
+.soft-badge-sand { background: var(--warning-subtle); color: var(--bs-warning-text-emphasis); }
+.soft-badge-coral { background: var(--danger-subtle); color: var(--bs-danger-text-emphasis); }
+.soft-badge-gray { background: #eef2f6; color: #475569; }
+
+/* Floating Minimal Roster Card List (replaces heavy tables on Teacher screens) */
+.roster-card-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+
+.roster-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    padding: 0.85rem 1.05rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: var(--shadow-card);
+    transition: border-color 0.16s var(--ease), box-shadow 0.16s var(--ease), background-color 0.16s var(--ease);
+}
+
+.roster-card:hover {
+    border-color: var(--bs-primary-border-subtle);
+    box-shadow: var(--shadow-card-hover);
+}
+
+.roster-card.is-muted {
+    background: #fafbfd;
+}
+
+.roster-card.is-selected {
+    border-color: var(--primary-color);
+    background: var(--primary-soft);
+}
+
+.roster-card-main {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    min-width: 0;
+    flex: 1 1 280px;
+}
+
+.roster-card-info {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.roster-card-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.38rem;
+    line-height: 1.35;
+}
+
+.roster-card-name {
+    font-weight: 700;
+    font-size: 0.94rem;
+    color: var(--text);
+    text-decoration: none;
+}
+
+.roster-card-name:hover {
+    color: var(--primary-ink);
+}
+
+.roster-card-meta {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-top: 0.2rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.55rem;
+}
+
+.roster-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    flex-shrink: 0;
+}
+
+.roster-card-actions .btn {
+    border-radius: 9px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 0.38rem 0.75rem;
+}
+
+.roster-card-actions .btn-icon {
+    padding: 0.38rem 0.55rem;
+}
+
+@media (max-width: 767.98px) {
+    .roster-card {
+        padding: 0.85rem 0.9rem;
+    }
+    .roster-card-actions {
+        width: 100%;
+    }
+    .roster-card-actions > .btn,
+    .roster-card-actions > form {
+        flex: 1 1 auto;
+    }
+    .roster-card-actions > form .btn {
+        width: 100%;
+    }
+    .roster-card-actions .btn-icon {
+        flex: 0 0 auto;
+    }
+}
+
+/* Split Master-Detail Workspace (Surveys on Desktop) */
+.split-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    align-items: start;
+}
+
+@media (min-width: 1024px) {
+    .split-workspace {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    }
+}
+
+.split-detail-panel {
+    position: sticky;
+    top: calc(var(--navbar-height) + 14px);
+    max-height: calc(100vh - var(--navbar-height) - 28px);
+    overflow-y: auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.25rem;
+    box-shadow: var(--shadow-card);
+}
+
+/* 4-in-a-row Risk Cards on Desktop (Mockup 06) */
+@media (min-width: 768px) {
+    .risk-card-grid.risk-grid-4 {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+/* Compact 6-card pastel summary strip on Graduates (Mockup 07) */
+.grad-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+}
+
+@media (min-width: 576px) {
+    .grad-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1100px) {
+    .grad-kpi-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+
+.grad-kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 0.8rem 0.9rem;
+    box-shadow: var(--shadow-card);
+}
+
+.grad-kpi-card.is-sage {
+    background: var(--success-subtle);
+    border-color: var(--bs-success-border-subtle);
+}
+
+.grad-kpi-card.is-sand {
+    background: var(--warning-subtle);
+    border-color: var(--bs-warning-border-subtle);
+}
+
+.grad-kpi-card.is-coral {
+    background: var(--danger-subtle);
+    border-color: var(--bs-danger-border-subtle);
+}
+
+.grad-kpi-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.grad-kpi-card.is-sage .grad-kpi-label,
+.grad-kpi-card.is-sage .grad-kpi-val { color: var(--bs-success-text-emphasis); }
+.grad-kpi-card.is-sand .grad-kpi-label,
+.grad-kpi-card.is-sand .grad-kpi-val { color: var(--bs-warning-text-emphasis); }
+.grad-kpi-card.is-coral .grad-kpi-label,
+.grad-kpi-card.is-coral .grad-kpi-val { color: var(--bs-danger-text-emphasis); }
+
+.grad-kpi-val {
+    font-size: 1.45rem;
+    font-weight: 700;
+    line-height: 1.2;
+    margin-top: 0.25rem;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Compact 4-card report stats (Mockup 08) */
+.report-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+}
+
+@media (min-width: 768px) {
+    .report-kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* Dashboard collapsible analytics details */
+.dash-details {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 0.9rem 1.15rem;
+    box-shadow: var(--shadow-card);
+}
+
+.dash-details > summary {
+    list-style: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: var(--text);
+}
+
+.dash-details > summary::-webkit-details-marker { display: none; }
+.dash-details[open] > summary .dash-chevron { transform: rotate(180deg); }
+.dash-chevron { transition: transform 0.2s var(--ease); }
+
+/* Compact visit check-in status box */
+.checkin-status-card {
+    padding: 0.75rem 0.95rem;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface-muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.checkin-status-card.is-checked {
+    background: var(--success-subtle);
+    border-color: var(--bs-success-border-subtle);
+}
+
+.checkin-status-card.is-far {
+    background: var(--warning-subtle);
+    border-color: var(--bs-warning-border-subtle);
+}
+
+/* Subtle section disclosure in Visit Form */
+.visit-extra-details {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0.75rem 0.95rem;
+    background: var(--surface-muted);
+}
+
+.visit-extra-details > summary {
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.86rem;
+    color: var(--primary-ink);
+}
+
+/* Split-panel refinements for Graduates (Mockup 07: 3 outcome tiles in a row) */
+.split-detail-panel .tracking-form .col-lg-6 {
+    flex: 0 0 100%;
+    max-width: 100%;
+}
+
+.split-detail-panel .outcome-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+}
+
+.split-detail-panel .outcome-list .outcome-card {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 0.8rem 0.5rem;
+    min-height: 5.25rem;
+    gap: 0.35rem;
+}
+
+.split-detail-panel .outcome-list .oc-desc {
+    display: none;
+}
+
+.split-detail-panel .outcome-list .oc-title {
+    font-size: 0.82rem;
+    line-height: 1.25;
+}
+
+.split-detail-panel .graduate-profile {
+    padding: 0.9rem;
+    margin-bottom: 1rem;
+}
+
+.split-detail-panel .tracking-card {
+    padding: 0.9rem;
+    box-shadow: none;
+    border-left-width: 3px;
 }
