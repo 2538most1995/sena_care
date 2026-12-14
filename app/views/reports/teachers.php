@@ -126,9 +126,13 @@ $visitPct = $assignedCount > 0 ? round(($visitedCount / $assignedCount) * 100, 1
                     <a href="<?= $baseUrl ?>/visits/<?= (int)$v['id'] ?>" class="btn btn-sm btn-outline-primary">
                         <i class="bi bi-file-earmark-text me-1"></i>เปิดบันทึก
                     </a>
-                    <a href="<?= $baseUrl ?>/visits/<?= (int)$v['id'] ?>/pdf" target="_blank" class="btn btn-sm btn-outline-secondary btn-icon"
+                    <a href="<?= $baseUrl ?>/visits/<?= (int)$v['id'] ?>/pdf" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary btn-icon"
                        title="พิมพ์ PDF บันทึกนี้" aria-label="พิมพ์ PDF บันทึกนี้">
                         <i class="bi bi-printer"></i>
+                    </a>
+                    <a href="<?= $baseUrl ?>/visits/<?= (int)$v['id'] ?>/docx" download class="btn btn-sm btn-outline-primary btn-icon"
+                       title="ดาวน์โหลด Word บันทึกนี้" aria-label="ดาวน์โหลด Word บันทึกนี้">
+                        <i class="bi bi-file-earmark-word"></i>
                     </a>
                 </div>
             </div>

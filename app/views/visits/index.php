@@ -151,7 +151,8 @@ $hasFilter = !empty($filters['search']) || !empty($filters['center_id']) || !emp
                 <div class="roster-card-actions">
                     <?php if($selectedVisit): ?>
                         <a class="btn btn-outline-secondary" data-visit-action="view" href="<?= e(url('visits/'.$selectedVisit)) ?>"><i class="bi bi-eye me-1"></i>ดูบันทึก</a>
-                        <a class="btn btn-outline-secondary" data-visit-action="pdf" href="<?= e(url('visits/'.$selectedVisit.'/pdf')) ?>" target="_blank" rel="noopener"><i class="bi bi-printer me-1"></i>พิมพ์ PDF</a>
+                        <a class="btn btn-outline-secondary" data-visit-action="pdf" href="<?= e(url('visits/'.$selectedVisit.'/pdf')) ?>" target="_blank" rel="noopener" title="พิมพ์ PDF ครั้งที่เลือก"><i class="bi bi-printer me-1"></i>PDF</a>
+                        <a class="btn btn-outline-primary" data-visit-action="docx" href="<?= e(url('visits/'.$selectedVisit.'/docx')) ?>" download title="ดาวน์โหลด Word ครั้งที่เลือก"><i class="bi bi-file-earmark-word me-1"></i>Word</a>
                         <?php if(hasRole('teacher','admin','super_admin')): ?>
                         <a class="btn btn-outline-secondary" data-visit-action="edit" href="<?= e(url('visits/'.$selectedVisit.'/edit')) ?>"><i class="bi bi-pencil me-1"></i>แก้ไข</a>
                         <?php endif; ?>
